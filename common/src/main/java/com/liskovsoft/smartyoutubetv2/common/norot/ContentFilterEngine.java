@@ -178,7 +178,7 @@ public final class ContentFilterEngine {
 
         // Shorts: URL form, flag, vertical ratio unknown here -> flag + duration
         if (v.isShorts) return false;
-        if (!v.isLive && v.durationMs > 0 && v.durationMs <= MAX_SHORT_MS) return false;
+        if (!v.isLive && v.getDurationMs() > 0 && v.getDurationMs() <= MAX_SHORT_MS) return false;
 
         // Script rule: Latin or Arabic only, unless a channel added by the parent
         boolean parentAdded = channel != null && channel.parent;
