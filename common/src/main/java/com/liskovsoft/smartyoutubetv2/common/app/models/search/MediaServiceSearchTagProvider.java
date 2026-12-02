@@ -33,7 +33,7 @@ public class MediaServiceSearchTagProvider implements SearchTagsProvider {
 
         mTagsAction = mContentService.getSearchTagsObserve(query)
                 .subscribe(
-                        tags -> callback.onResults(Tag.from(tags)),
+                        tags -> callback.onResults(Tag.from(com.liskovsoft.smartyoutubetv2.common.norot.ContentFilterEngine.filterTags(tags))),
                         error -> Log.e(TAG, "Result is empty. Just ignore it. Error msg: %s", error.getMessage())
                 );
     }

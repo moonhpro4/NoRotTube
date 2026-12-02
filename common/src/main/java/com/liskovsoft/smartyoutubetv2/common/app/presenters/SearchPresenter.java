@@ -169,6 +169,11 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
     }
 
     private void loadSearchResult(String searchText) {
+        if (!com.liskovsoft.smartyoutubetv2.common.norot.ContentFilterEngine.isQueryAllowed(searchText)) {
+            android.widget.Toast.makeText(getContext(), "This search is not allowed", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+
         Log.d(TAG, "Start search for '%s'", searchText);
 
         disposeActions();

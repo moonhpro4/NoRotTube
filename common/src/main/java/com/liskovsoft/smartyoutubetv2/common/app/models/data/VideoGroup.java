@@ -454,7 +454,8 @@ public class VideoGroup {
     }
 
     public void add(int idx, Video video) {
-        if (video == null || video.isEmpty() || isChannelBlocked(video) || isWatchedSuggestion(video)) {
+        if (video == null || video.isEmpty() || isChannelBlocked(video) || isWatchedSuggestion(video)
+                || !com.liskovsoft.smartyoutubetv2.common.norot.ContentFilterEngine.isAllowed(video)) {
             return;
         }
 

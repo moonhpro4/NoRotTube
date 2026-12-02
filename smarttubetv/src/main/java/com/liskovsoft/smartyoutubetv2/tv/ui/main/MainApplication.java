@@ -84,6 +84,8 @@ public class MainApplication extends MultiDexApplication implements Configuratio
             }
         }
 
+        com.liskovsoft.smartyoutubetv2.common.norot.KidsModeManager.instance(this).install(this);
+
         setupGlobalExceptionHandler();
         setupViewManager();
         // A live stream with only a SABR URL is asked its head over it, before the player exists (e.g. a prefetch)

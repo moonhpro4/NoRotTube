@@ -54,6 +54,9 @@ import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import com.liskovsoft.smartyoutubetv2.common.norot.ContentFilterEngine;
+import com.liskovsoft.smartyoutubetv2.common.norot.KidsModeManager;
+import com.liskovsoft.smartyoutubetv2.common.norot.NoRotUi;
 import io.reactivex.Observable;
 import io.reactivex.disposables.Disposable;
 
@@ -92,6 +95,8 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
 
         mBrowseProcessor = new BrowseProcessorManager(getContext(), this::syncItem);
         mActions = new ArrayList<>();
+
+        KidsModeManager.instance(context).addListener(parentMode -> new android.os.Handler(android.os.Looper.getMainLooper()).post(this::onNoRotModeChanged));
 
         initSectionMappings();
         updateChannelSorting();
@@ -250,6 +255,93 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
                 }
             }
         }
+
+        applyNoRotSections();
+    }
+
+    private void onNoRotModeChanged() {
+        mCurrentSection = null;
+        mCurrentVideo = null;
+        disposeActions();
+
+        if (getView() != null) {
+            updateSections();
+        }
+    }
+
+    /** Kids Mode: only Home + Parent lock. Parent Mode: everything + Exit Parent Mode. */
+    private void applyNoRotSections() {
+        boolean kids = KidsModeManager.instance(getContext()).isKidsMode();
+
+        if (kids) {
+            mSections.clear();
+            BrowseSection home = mSectionsMapping.get(MediaGroup.TYPE_HOME);
+            if (home != null) {
+                home.setEnabled(true);
+                mSections.add(home);
+            }
+        }
+
+        mSections.add(NoRotUi.createSection(getContext(), kids));
+    }
+
+    private void updateKidsHome(BrowseSection section) {
+        disposeActions();
+
+        if (getView() == null) {
+            return;
+        }
+
+        getView().showProgressBar(true);
+
+        VideoGroup firstGroup = VideoGroup.from(section);
+        firstGroup.setAction(VideoGroup.ACTION_REPLACE);
+        getView().updateSection(firstGroup);
+
+        List<String[]> seeds = ContentFilterEngine.getKidsHomeSeeds();
+        AtomicInteger rowIndex = new AtomicInteger(-1);
+
+        Disposable action = Observable.fromIterable(seeds)
+                .concatMap(seed -> getContentService().getSearchObserve(seed[1])
+                        .map(groups -> new Object[]{seed, groups})
+                        .onErrorResumeNext(Observable.<Object[]>empty()))
+                .subscribe(
+                        pair -> {
+                            if (getView() == null) {
+                                return;
+                            }
+
+                            String[] seed = (String[]) pair[0];
+                            @SuppressWarnings("unchecked")
+                            List<MediaGroup> groups = (List<MediaGroup>) pair[1];
+
+                            for (MediaGroup mediaGroup : groups) {
+                                if (mediaGroup == null || mediaGroup.isEmpty()) {
+                                    continue;
+                                }
+
+                                VideoGroup videoGroup = VideoGroup.from(mediaGroup, section, rowIndex.get() + 1);
+
+                                if (videoGroup.isEmpty()) {
+                                    continue; // nothing from approved channels
+                                }
+
+                                rowIndex.incrementAndGet();
+                                videoGroup.setTitle(seed[0]);
+                                getView().showProgressBar(false);
+                                getView().updateSection(videoGroup);
+                                mBrowseProcessor.process(videoGroup);
+                                break; // one row per approved channel
+                            }
+                        },
+                        error -> Log.e(TAG, "updateKidsHome error: %s", error.getMessage()),
+                        () -> {
+                            if (getView() != null) {
+                                getView().showProgressBar(false);
+                            }
+                        });
+
+        mActions.add(action);
     }
 
     private void initPinnedCallbacks() {
@@ -267,6 +359,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
     }
 
     private void initLocalGridMapping() {
+        mLocalGridMappings.put(NoRotUi.SECTION_ID, () -> NoRotUi.buildItems(getContext()));
         mLocalGridMappings.put(MediaGroup.TYPE_PLAYBACK_QUEUE, () -> Playlist.instance().getAllReversed());
         mLocalGridMappings.put(MediaGroup.TYPE_BLOCKED_CHANNELS, this::getBlockedChannels);
     }
@@ -308,6 +401,10 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         // Empty Home on first run fix. Switch to something non-empty.
         if (!getSignInService().isSigned() && VideoStateService.instance(getContext()).isEmpty()) {
             bootSectionId = MediaGroup.TYPE_MUSIC;
+        }
+
+        if (KidsModeManager.instance(getContext()).isKidsMode()) {
+            bootSectionId = MediaGroup.TYPE_HOME;
         }
 
         int index = 0;
@@ -435,6 +532,11 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
             return;
         }
 
+        if (NoRotUi.isSentinel(item)) {
+            NoRotUi.handleClick(getContext(), item);
+            return;
+        }
+
         // Check that channels new look enabled and we're on the first columnAdd commentMore actions
         if (belongsToChannelUploadsMultiGrid(item)) {
             if (getMainUIData().isUploadsAutoLoadEnabled()) {
@@ -449,7 +551,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
 
     @Override
     public void onVideoItemLongClicked(Video item) {
-        if (getContext() == null) {
+        if (getContext() == null || NoRotUi.isSentinel(item)) {
             return;
         }
 
@@ -657,6 +759,10 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
                 }
                 break;
             case BrowseSection.TYPE_ROW:
+                if (section.getId() == MediaGroup.TYPE_HOME && KidsModeManager.instance(getContext()).isKidsMode()) {
+                    updateKidsHome(section);
+                    break;
+                }
                 Observable<List<MediaGroup>> groups = mRowMapping.get(section.getId());
                 updateVideoRows(section, groups, section.isAuthOnly());
                 break;
