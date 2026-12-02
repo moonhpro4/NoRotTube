@@ -9,6 +9,21 @@ import com.liskovsoft.smartyoutubetv2.tv.ui.common.LeanbackActivity;
 
 public class BrowseActivity extends LeanbackActivity {
     private static final String TAG = BrowseActivity.class.getSimpleName();
+    private final com.liskovsoft.smartyoutubetv2.common.norot.KidsModeManager.Listener mModeListener =
+            parentMode -> com.liskovsoft.smartyoutubetv2.common.norot.KidsWallpaper.apply(BrowseActivity.this, false);
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        com.liskovsoft.smartyoutubetv2.common.norot.KidsModeManager.instance(this).addListener(mModeListener);
+        com.liskovsoft.smartyoutubetv2.common.norot.KidsWallpaper.apply(this, true); // next wallpaper each time
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        com.liskovsoft.smartyoutubetv2.common.norot.KidsModeManager.instance(this).removeListener(mModeListener);
+    }
 
     @Override
     public void onCreate(Bundle savedInstanceState) {

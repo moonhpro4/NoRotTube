@@ -302,7 +302,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         AtomicInteger rowIndex = new AtomicInteger(-1);
 
         Disposable action = Observable.fromIterable(seeds)
-                .concatMap(seed -> getContentService().getSearchObserve(seed[1])
+                .concatMap(seed -> (seed[2] != null && !seed[2].isEmpty() ? getContentService().getChannelObserve(seed[2]) : getContentService().getSearchObserve(seed[1]))
                         .map(groups -> new Object[]{seed, groups})
                         .onErrorResumeNext(Observable.<Object[]>empty()))
                 .subscribe(
@@ -315,8 +315,14 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
                             @SuppressWarnings("unchecked")
                             List<MediaGroup> groups = (List<MediaGroup>) pair[1];
 
+                            int rowsForChannel = 0;
                             for (MediaGroup mediaGroup : groups) {
-                                if (mediaGroup == null || mediaGroup.isEmpty()) {
+                                if (mediaGroup == null || mediaGroup.isEmpty() || mediaGroup.getType() == MediaGroup.TYPE_SHORTS) {
+                                    continue;
+                                }
+
+                                String groupTitle = mediaGroup.getTitle();
+                                if (groupTitle != null && ContentFilterEngine.norm(groupTitle).contains("short")) {
                                     continue;
                                 }
 
@@ -327,11 +333,13 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
                                 }
 
                                 rowIndex.incrementAndGet();
-                                videoGroup.setTitle(seed[0]);
+                                videoGroup.setTitle(groupTitle != null && !groupTitle.isEmpty() && rowsForChannel > 0 ? seed[0] + " \u00b7 " + groupTitle : seed[0]);
                                 getView().showProgressBar(false);
                                 getView().updateSection(videoGroup);
                                 mBrowseProcessor.process(videoGroup);
-                                break; // one row per approved channel
+                                if (++rowsForChannel >= 3) {
+                                    break; // at most 3 rows per approved channel
+                                }
                             }
                         },
                         error -> Log.e(TAG, "updateKidsHome error: %s", error.getMessage()),

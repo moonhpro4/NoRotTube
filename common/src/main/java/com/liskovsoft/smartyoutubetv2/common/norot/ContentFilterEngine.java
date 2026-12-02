@@ -32,7 +32,7 @@ public final class ContentFilterEngine {
             "skibidi", "tung tung", "sahur", "brainrot", "brain rot", "huggy wuggy", "siren head", "sirenhead",
             "elsa gate", "elsagate", "italian brainrot", "tralalero", "bombardiro", "ballerina cappuccina",
             "lirili larila", "grimace shake", "gyatt", "rizz", "fanum tax", "sigma", "ohio", "sus", "amogus",
-            "among us", "spiderman pregnant", "pregnant", "gross out", "prank", "challenge",
+            "shorts", "among us", "spiderman pregnant", "pregnant", "gross out", "prank", "challenge",
             // Arabic profanity
             "\u0646\u064a\u0643", "\u0645\u0646\u064a\u0648\u0643", "\u0634\u0631\u0645\u0648\u0637", "\u0634\u0631\u0645\u0648\u0637\u0647",
             "\u0639\u0627\u0647\u0631\u0647", "\u0642\u062d\u0628\u0647", "\u0643\u0633 \u0627\u0645\u0643", "\u0643\u0633\u0645\u0643",
@@ -136,13 +136,18 @@ public final class ContentFilterEngine {
     }
 
     private static boolean matchesChannel(NoRotStore.Channel c, String channelId, String author, String title) {
-        if (!c.id.isEmpty() && c.id.equals(channelId)) return true;
+        boolean haveIds = !c.id.isEmpty() && channelId != null && !channelId.isEmpty();
+        if (haveIds) {
+            return c.id.equals(channelId); // exact id match, no name tricks possible
+        }
+        if (!c.id.isEmpty() && channelId != null && channelId.isEmpty()) {
+            // item has no channel id (rare): fall back to the exact channel name
+        }
         String subject = norm(author != null && !author.isEmpty() ? author : title);
         if (subject.isEmpty()) return false;
         for (String alias : c.name.split("\\|")) {
             String a = norm(alias);
             if (a.length() >= 3 && (" " + subject + " ").contains(" " + a + " ")) return true;
-            if (a.length() >= 3 && subject.contains(a) && a.length() >= 5) return true;
         }
         return false;
     }
@@ -189,14 +194,14 @@ public final class ContentFilterEngine {
         return true;
     }
 
-    /** Rows for the Kids home screen: {title, searchQuery}. */
+    /** Rows for the Kids home screen: {title, searchQuery, channelId or ""}. */
     public static List<String[]> getKidsHomeSeeds() {
         List<String[]> rows = new ArrayList<>();
         NoRotStore s = store();
         if (s == null) return rows;
         for (NoRotStore.Channel c : s.getAllowed()) {
             String name = c.displayName();
-            rows.add(new String[]{name, name});
+            rows.add(new String[]{name, name, c.id});
         }
         return rows;
     }

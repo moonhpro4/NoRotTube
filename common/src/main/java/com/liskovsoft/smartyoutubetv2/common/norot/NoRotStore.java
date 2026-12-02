@@ -18,25 +18,22 @@ public final class NoRotStore {
     private static NoRotStore sInstance;
     private final SharedPreferences mPrefs;
 
-    private static final String[] SEED_CHANNELS = {
+    private static final int SEED_VERSION = 2;
+
+    // {aliases separated by '|' (first = display name), channelId or ""}
+    private static final String[][] SEED_CHANNELS = {
             // Arabic / MENA
-            "\u0645\u063a\u0627\u0645\u0631\u0627\u062a \u0645\u0646\u0635\u0648\u0631|Mansour Adventures|Mansour's Adventures|Mansour Cartoon",
-            "Spacetoon|\u0633\u0628\u064a\u0633\u062a\u0648\u0646",
-            "MBC3|MBC 3|\u0625\u0645 \u0628\u064a \u0633\u064a 3|\u0627\u0645 \u0628\u064a \u0633\u064a 3",
-            "Cartoon Network Arabic|\u0643\u0631\u062a\u0648\u0646 \u0646\u062a\u0648\u0631\u0643 \u0628\u0627\u0644\u0639\u0631\u0628\u064a\u0629",
-            "Majid Kids TV|\u0642\u0646\u0627\u0629 \u0645\u0627\u062c\u062f|Majid Kids",
-            "Bareem|\u0628\u0631\u064a\u0645",
-            "Jeem TV|\u0642\u0646\u0627\u0629 \u062c\u064a\u0645",
-            "The Fixies Arabic|\u0641\u064a\u0643\u0633\u064a\u0632|\u0627\u0644\u0641\u064a\u0643\u0633\u064a\u0632",
+            {"Spacetoon|\u0633\u0628\u064a\u0633\u062a\u0648\u0646", "UCuQKih3Ac3NABADQKQdeV6A"},
+            {"MBC3|MBC 3|\u0625\u0645 \u0628\u064a \u0633\u064a 3", "UC12YWO1LML5RFbf7dPvfJWA"},
+            {"\u0645\u063a\u0627\u0645\u0631\u0627\u062a \u0645\u0646\u0635\u0648\u0631|Mansour Cartoon|mansourcartoon", ""},
+            {"Cartoon Network Arabic|Cartoon Network MENA|\u0643\u0631\u062a\u0648\u0646 \u0646\u062a\u0648\u0631\u0643 \u0628\u0627\u0644\u0639\u0631\u0628\u064a\u0629", "UCV_UnXMvco4uaqeMMBMWcxA"},
+            {"Majid Kids|\u0642\u0646\u0627\u0629 \u0645\u0627\u062c\u062f|Majid Kids TV", ""},
+            {"The Fixies Arabic|\u0627\u0644\u0641\u064a\u0643\u0633\u064a\u0632|\u0641\u064a\u0643\u0633\u064a\u0632", "UCAfwGn6Xq-TscvdChnPrktQ"},
             // English
-            "Super Wings|\u0633\u0648\u0628\u0631 \u0648\u064a\u0646\u062c\u0632",
-            "The Fixies|Fixies",
-            "Tom and Jerry|Tom & Jerry|\u062a\u0648\u0645 \u0648\u062c\u064a\u0631\u064a",
-            "Jimmy Neutron|\u062c\u064a\u0645\u064a \u0646\u064a\u0648\u062a\u0631\u0648\u0646",
-            "Cartoon Network",
-            "Nickelodeon",
-            "PBS Kids",
-            "Boomerang"
+            {"The Adventures of Mansour|Mansour English|mansourcartoon english", "UCZdwpMSKYFHqdSdalJFr71Q"},
+            {"Super Wings", "UCLvjR-bH8y_XUqjavoPGgYw"},
+            {"The Fixies", "UCnRuuiSVqDF2EmoYS7yE6ZA"},
+            {"WB Kids|Tom and Jerry|Tom & Jerry", "UC9trsD1jCTXXtN3xIOIU8gg"}
     };
 
     /** name = aliases separated by '|' (first alias is the display name); id = optional channel id; parent = added by parent */
@@ -88,19 +85,28 @@ public final class NoRotStore {
     public synchronized List<Channel> getAllowed() {
         if (mAllowed == null) {
             List<Channel> list = new ArrayList<>();
+            List<Channel> parentAdded = new ArrayList<>();
             String json = mPrefs.getString("allowed", null);
-            if (json == null) {
-                for (String s : SEED_CHANNELS) list.add(new Channel(s, "", false));
-                mAllowed = list;
-                saveAllowed();
-            } else {
+            if (json != null) {
                 try {
                     JSONArray a = new JSONArray(json);
                     for (int i = 0; i < a.length(); i++) {
                         JSONObject o = a.getJSONObject(i);
-                        list.add(new Channel(o.getString("name"), o.optString("id", ""), o.optBoolean("p", false)));
+                        Channel c = new Channel(o.getString("name"), o.optString("id", ""), o.optBoolean("p", false));
+                        list.add(c);
+                        if (c.parent) parentAdded.add(c);
                     }
                 } catch (Exception e) { /* ignore */ }
+            }
+            if (json == null || mPrefs.getInt("seed_ver", 0) != SEED_VERSION) {
+                // (re)seed default channels, keep what the parent added
+                list = new ArrayList<>();
+                for (String[] s : SEED_CHANNELS) list.add(new Channel(s[0], s[1], false));
+                list.addAll(parentAdded);
+                mAllowed = list;
+                saveAllowed();
+                mPrefs.edit().putInt("seed_ver", SEED_VERSION).apply();
+            } else {
                 mAllowed = list;
             }
         }
