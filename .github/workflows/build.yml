@@ -21,7 +21,15 @@ jobs:
           distribution: 'temurin'
           cache: 'gradle'
       - name: Build NoRot Tube
-        run: chmod +x gradlew && ./gradlew assembleStbetaDebug --no-daemon -x lint
+        run: |
+          chmod +x gradlew
+          set +e
+          ./gradlew assembleStbetaDebug --no-daemon -x lint 2>&1 | tee build.log
+          rc=${PIPESTATUS[0]}
+          if [ $rc -ne 0 ]; then
+            grep -nE "error:|e: |What went wrong|Execution failed|AAPT|Caused by|not found|FAILED" -A2 build.log | head -30 | sed 's/%/ pct /g' | while IFS= read -r l; do echo "::error::$l"; done
+          fi
+          exit $rc
       - name: Collect
         run: |
           mkdir out
