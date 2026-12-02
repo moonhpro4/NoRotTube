@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">YouTube</string>
+    <string name="service_label">YouTube button</string>
+    <string name="service_desc">Opens the kids YouTube app when the remote YouTube button is pressed.</string>
+</resources>

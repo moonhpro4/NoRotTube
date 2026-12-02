@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 jobs:
-  build:
+  main-app:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,20 +20,42 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
           cache: 'gradle'
-      - name: Build NoRot Tube (debug-signed, installable)
+      - name: Build NoRot Tube
         run: chmod +x gradlew && ./gradlew assembleStbetaDebug --no-daemon -x lint
-      - name: Collect APKs
+      - name: Collect
         run: |
           mkdir out
-          find smarttubetv/build/outputs/apk -name '*.apk' -exec cp {} out/ \;
+          cp smarttubetv/build/outputs/apk/stbeta/debug/*_universal.apk out/NoRotTube-universal.apk
+          cp smarttubetv/build/outputs/apk/stbeta/debug/*_armeabi-v7a.apk out/NoRotTube-armeabi-v7a.apk
+          cp smarttubetv/build/outputs/apk/stbeta/debug/*_arm64-v8a.apk out/NoRotTube-arm64-v8a.apk
           ls -la out
       - uses: actions/upload-artifact@v4
-        with:
-          name: apks
-          path: out/*.apk
+        with: { name: main-apks, path: out/*.apk }
+  bridge-app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { java-version: '17', distribution: 'temurin' }
+      - name: Install Gradle
+        run: |
+          wget -q https://services.gradle.org/distributions/gradle-8.9-bin.zip -O /tmp/g.zip
+          unzip -q /tmp/g.zip -d /opt
+      - name: Build Bridge
+        working-directory: bridge
+        run: /opt/gradle-8.9/bin/gradle assembleDebug --no-daemon
+      - run: mkdir out && cp bridge/app/build/outputs/apk/debug/app-debug.apk out/Bridge.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: bridge-apk, path: out/Bridge.apk }
+  release:
+    needs: [main-app, bridge-app]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="build-${{ github.run_number }}"
-          gh release create "$TAG" out/*.apk --title "NoRot Tube $TAG" --notes "Automated build $TAG"
+          ls -la out
+          gh release create "build-${{ github.run_number }}" out/*.apk --repo "${{ github.repository }}" --title "NoRot Tube build ${{ github.run_number }}" --notes "NoRotTube-universal.apk = main app (install on TV). Bridge.apk = YouTube button/tile redirector."
