@@ -1,0 +1,39 @@
+name: Build APKs
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch submodules
+        run: |
+          git clone --depth 1 https://github.com/yuliskov/SharedModules SharedModules
+          git clone --depth 1 https://github.com/yuliskov/MediaServiceCore MediaServiceCore
+          cd MediaServiceCore && git submodule update --init --recursive --depth 1 || true
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build NoRot Tube (debug-signed, installable)
+        run: chmod +x gradlew && ./gradlew assembleStbetaDebug --no-daemon -x lint
+      - name: Collect APKs
+        run: |
+          mkdir out
+          find smarttubetv/build/outputs/apk -name '*.apk' -exec cp {} out/ \;
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: out/*.apk
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="build-${{ github.run_number }}"
+          gh release create "$TAG" out/*.apk --title "NoRot Tube $TAG" --notes "Automated build $TAG"
