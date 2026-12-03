@@ -27,7 +27,7 @@ jobs:
           ./gradlew assembleStbetaDebug --no-daemon -x lint 2>&1 | tee build.log
           rc=${PIPESTATUS[0]}
           if [ $rc -ne 0 ]; then
-            grep -nE "What went wrong|error:|e: file|AAPT|Execution failed" -A6 build.log | tail -40 | sed 's/%/ pct /g' | while IFS= read -r l; do echo "::error::$l"; done
+            grep -nE "What went wrong|error:|e: file|AAPT|Execution failed" -A25 build.log | tail -60 | sed 's/%/ pct /g' | while IFS= read -r l; do echo "::error::$l"; done
           fi
           exit $rc
       - name: Collect

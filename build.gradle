@@ -13,7 +13,9 @@ buildscript {
 
     repositories {
         google()
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' } // fallback mirror of Maven Central
         mavenCentral()
+        gradlePluginPortal()
         // IntelliJ 'Read timed out' (error 403)
         // https://stackoverflow.com/questions/74258160/is-jcenter-down-permanently-31-oct
         //jcenter()
@@ -30,6 +32,7 @@ buildscript {
 allprojects {
     repositories {
         google()
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' } // fallback mirror of Maven Central
         mavenCentral()
         maven { url 'https://jitpack.io' }
         //flatDir { dirs 'libs' } // include duktape-my to all subprojects
