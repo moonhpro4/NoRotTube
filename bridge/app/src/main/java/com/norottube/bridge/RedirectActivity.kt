@@ -5,35 +5,29 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 
-const val TARGET_PKG = "com.norottube.tv"
-
+/**
+ * Invisible activity: whatever launched it (menu tile, YouTube link, remote button) just opens NoRot Tube.
+ * The link itself is dropped on purpose: Kids Mode must never open a video straight from outside.
+ */
 class RedirectActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        launchTarget(intent)
-        finish()
+        forward()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        launchTarget(intent)
-        finish()
+        forward()
     }
 
-    private fun launchTarget(src: Intent?) {
-        val data = src?.data
-        val out = if (data != null && src.action == Intent.ACTION_VIEW) {
-            Intent(Intent.ACTION_VIEW, data).setPackage(TARGET_PKG)
-        } else {
-            packageManager.getLaunchIntentForPackage(TARGET_PKG)
-        }
-        if (out == null) {
-            Toast.makeText(this, "App not installed", Toast.LENGTH_LONG).show()
-            return
-        }
-        out.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        try { startActivity(out) } catch (e: Exception) {
-            Toast.makeText(this, "Could not open app", Toast.LENGTH_LONG).show()
+    private fun forward() {
+        try {
+            val error = Launcher.open(this)
+            if (error != null) Toast.makeText(this, error, Toast.LENGTH_LONG).show()
+        } catch (t: Throwable) {
+            Toast.makeText(this, "Bridge error: ${t.javaClass.simpleName}: ${t.message}", Toast.LENGTH_LONG).show()
+        } finally {
+            finish()
         }
     }
 }

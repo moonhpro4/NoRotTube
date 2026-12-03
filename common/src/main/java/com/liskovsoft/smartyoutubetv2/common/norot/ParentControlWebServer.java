@@ -149,6 +149,8 @@ public final class ParentControlWebServer extends NanoHTTPD {
                 case "/api/mode": return mode(body(session));
                 case "/api/pin": return changePin(body(session));
                 case "/api/find": return find(session.getParms().get("q"));
+                case "/api/crash": return crash(false);
+                case "/api/crashclear": return crash(true);
                 case "/api/applock": return appLock(body(session));
                 case "/api/search": return search(session.getParms().get("q"), false);
                 case "/api/channels": return search(session.getParms().get("q"), true);
@@ -293,6 +295,13 @@ public final class ParentControlWebServer extends NanoHTTPD {
         JSONArray videos = new JSONArray();
         Set<String> seen = new HashSet<>();
 
+        // @handle or youtube.com/@handle typed in the box -> exact channel
+        String typedHandle = HandleResolver.extractHandle(q);
+        if (typedHandle != null) {
+            HandleResolver.Result r = HandleResolver.resolve(typedHandle);
+            if (r != null) addChannel(channels, seen, store, r.name, r.id, r.thumb);
+        }
+
         for (MediaGroup g : runSearch(q, SearchOptions.TYPE_CHANNEL)) {
             if (g == null || g.getMediaItems() == null) continue;
             for (MediaItem m : g.getMediaItems()) {
@@ -328,7 +337,20 @@ public final class ParentControlWebServer extends NanoHTTPD {
                         .put("videoBlocked", store.isVideoBlocked(vid)));
             }
         }
+        // nothing found by name: many channels are simply @TheName without spaces
+        if (channels.length() == 0 && typedHandle == null) {
+            String guess = q.replaceAll("[^A-Za-z0-9_.\\-]", "");
+            if (guess.length() >= 3) {
+                HandleResolver.Result r = HandleResolver.resolve(guess);
+                if (r != null) addChannel(channels, seen, store, r.name, r.id, r.thumb);
+            }
+        }
         return ok(result.put("channels", channels).put("videos", videos));
+    }
+
+    private Response crash(boolean clear) throws Exception {
+        if (clear) CrashLog.clear(mContext);
+        return ok(new JSONObject().put("time", CrashLog.time(mContext)).put("text", CrashLog.text(mContext)));
     }
 
     /** Approved channels that have no channel id yet (e.g. Numberblocks) are looked up once and pinned to the real id. */
@@ -344,6 +366,22 @@ public final class ParentControlWebServer extends NanoHTTPD {
                 NoRotStore store = NoRotStore.instance(mContext);
                 for (NoRotStore.Channel c : new ArrayList<>(store.getAllowed())) {
                     if (!c.id.isEmpty() || c.parent) continue;
+
+                    // 1) exact: the channel's @handle
+                    for (String alias : c.name.split("\\|")) {
+                        if (alias.startsWith("@")) {
+                            HandleResolver.Result r = HandleResolver.resolve(alias);
+                            if (r != null) store.updateChannelId(c.name, r.id);
+                            break;
+                        }
+                    }
+                    boolean pinned = false;
+                    for (NoRotStore.Channel x : store.getAllowed()) {
+                        if (x.name.equals(c.name) && !x.id.isEmpty()) pinned = true;
+                    }
+                    if (pinned) continue;
+
+                    // 2) fallback: channel search by name
                     try {
                         for (MediaGroup g : runSearch(c.displayName(), SearchOptions.TYPE_CHANNEL)) {
                             if (g == null || g.getMediaItems() == null) continue;

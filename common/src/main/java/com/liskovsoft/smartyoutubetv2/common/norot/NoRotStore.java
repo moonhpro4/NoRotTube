@@ -18,24 +18,24 @@ public final class NoRotStore {
     private static NoRotStore sInstance;
     private final SharedPreferences mPrefs;
 
-    private static final int SEED_VERSION = 3;
+    private static final int SEED_VERSION = 4;
 
     // {aliases separated by '|' (first = display name), channelId or ""}
     private static final String[][] SEED_CHANNELS = {
             // Arabic / MENA
             {"Spacetoon|\u0633\u0628\u064a\u0633\u062a\u0648\u0646", "UCuQKih3Ac3NABADQKQdeV6A"},
             {"MBC3|MBC 3|\u0625\u0645 \u0628\u064a \u0633\u064a 3", "UC12YWO1LML5RFbf7dPvfJWA"},
-            {"\u0645\u063a\u0627\u0645\u0631\u0627\u062a \u0645\u0646\u0635\u0648\u0631|Mansour Cartoon|mansourcartoon", ""},
+            {"\u0645\u063a\u0627\u0645\u0631\u0627\u062a \u0645\u0646\u0635\u0648\u0631|Mansour Cartoon|mansourcartoon|@mansourcartoon", ""},
             {"Cartoon Network Arabic|Cartoon Network MENA|\u0643\u0631\u062a\u0648\u0646 \u0646\u062a\u0648\u0631\u0643 \u0628\u0627\u0644\u0639\u0631\u0628\u064a\u0629", "UCV_UnXMvco4uaqeMMBMWcxA"},
-            {"Majid Kids|\u0642\u0646\u0627\u0629 \u0645\u0627\u062c\u062f|Majid Kids TV", ""},
+            {"Majid Kids|\u0642\u0646\u0627\u0629 \u0645\u0627\u062c\u062f|Majid Kids TV|@MajidKids", ""},
             {"The Fixies Arabic|\u0627\u0644\u0641\u064a\u0643\u0633\u064a\u0632|\u0641\u064a\u0643\u0633\u064a\u0632", "UCAfwGn6Xq-TscvdChnPrktQ"},
             // English
             {"The Adventures of Mansour|Mansour English|mansourcartoon english", "UCZdwpMSKYFHqdSdalJFr71Q"},
             {"Super Wings", "UCLvjR-bH8y_XUqjavoPGgYw"},
             {"The Fixies", "UCnRuuiSVqDF2EmoYS7yE6ZA"},
             {"WB Kids|Tom and Jerry|Tom & Jerry", "UC9trsD1jCTXXtN3xIOIU8gg"},
-            {"Numberblocks|Number Blocks", ""}, // channel id is resolved automatically
-            {"Alphablocks", ""}
+            {"Numberblocks|Number Blocks|@Numberblocks", ""}, // id is resolved from the handle
+            {"Alphablocks|@officialalphablocks", ""}
     };
 
     /** name = aliases separated by '|' (first alias is the display name); id = optional channel id; parent = added by parent */

@@ -155,6 +155,17 @@ public final class KidsModeManager {
         return true;
     }
 
+    /** Kids Mode never opens a video/channel straight from an outside link; the app just opens its home screen. */
+    public static android.content.Intent sanitizeLaunchIntent(android.content.Intent intent) {
+        KidsModeManager km = get();
+        if (intent == null || km == null || !km.isKidsMode()) return intent;
+        boolean hasPayload = intent.getData() != null || intent.getExtras() != null && intent.getStringExtra(android.content.Intent.EXTRA_TEXT) != null;
+        if (!hasPayload) return intent;
+        android.content.Intent plain = new android.content.Intent(android.content.Intent.ACTION_MAIN);
+        plain.addCategory(android.content.Intent.CATEGORY_LAUNCHER);
+        return plain;
+    }
+
     // ---- hard app lock ----
     public boolean isAppLocked() {
         return mStore.isAppLocked();

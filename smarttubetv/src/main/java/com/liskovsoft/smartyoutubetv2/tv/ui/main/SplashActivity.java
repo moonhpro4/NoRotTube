@@ -15,7 +15,7 @@ public class SplashActivity extends MotherActivity implements SplashView {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        mNewIntent = getIntent();
+        mNewIntent = com.liskovsoft.smartyoutubetv2.common.norot.KidsModeManager.sanitizeLaunchIntent(getIntent());
 
         mPresenter = SplashPresenter.instance(this);
         mPresenter.setView(this);
@@ -28,7 +28,7 @@ public class SplashActivity extends MotherActivity implements SplashView {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
 
-        mNewIntent = intent;
+        mNewIntent = com.liskovsoft.smartyoutubetv2.common.norot.KidsModeManager.sanitizeLaunchIntent(intent);
 
         mPresenter.onViewInitialized();
     }
