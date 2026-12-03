@@ -237,9 +237,22 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
         //mEventListener = null;
     }
     
+    private static java.lang.ref.WeakReference<ExoPlayerController> sActive;
+    private float mRequestedVolume = 1f;
+
     public void setPlayer(SimpleExoPlayer player) {
         mPlayer = player;
+        sActive = new java.lang.ref.WeakReference<>(this);
+        player.setVolume(com.liskovsoft.smartyoutubetv2.common.norot.PlayerVolumeCap.apply(mRequestedVolume));
         player.addListener(this);
+    }
+
+    /** Re-applies the parent's in-app volume cap to the playing stream (called from the web dashboard). */
+    public static void reapplyVolumeCap() {
+        ExoPlayerController c = sActive != null ? sActive.get() : null;
+        if (c != null && c.mPlayer != null) {
+            c.mPlayer.setVolume(com.liskovsoft.smartyoutubetv2.common.norot.PlayerVolumeCap.apply(c.mRequestedVolume));
+        }
     }
 
     //@Override
@@ -453,18 +466,15 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
 
     public void setVolume(float volume) {
         if (mPlayer != null && volume >= 0) {
-            mPlayer.setVolume(Math.min(volume, 1f));
+            mRequestedVolume = Math.min(volume, 1f);
+            mPlayer.setVolume(com.liskovsoft.smartyoutubetv2.common.norot.PlayerVolumeCap.apply(mRequestedVolume));
 
             //applyVolumeBoost(volume);
         }
     }
     
     public float getVolume() {
-        if (mPlayer != null) {
-            return mPlayer.getVolume();
-        } else {
-            return 1;
-        }
+        return mRequestedVolume; // UI shows the requested level; the cap is applied on top
     }
 
     /**

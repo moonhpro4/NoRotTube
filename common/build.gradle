@@ -98,6 +98,8 @@ dependencies {
 
     implementation 'com.jakewharton:process-phoenix:' + phoenixVersion
 
+    implementation 'org.nanohttpd:nanohttpd:2.3.1' // NoRot Tube parent dashboard
+
     implementation project(':leanbackassistant')
 
     implementation project(':appupdatechecker2')

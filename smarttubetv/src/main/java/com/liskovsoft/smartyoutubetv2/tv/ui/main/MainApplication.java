@@ -85,6 +85,7 @@ public class MainApplication extends MultiDexApplication implements Configuratio
         }
 
         com.liskovsoft.smartyoutubetv2.common.norot.KidsModeManager.instance(this).install(this);
+        com.liskovsoft.smartyoutubetv2.common.norot.ParentControlWebServer.startIfNeeded(this);
 
         setupGlobalExceptionHandler();
         setupViewManager();

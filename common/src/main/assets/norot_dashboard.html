@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NoRot Tube – Parent Dashboard</title>
+<style>
+:root{--bg:#0f1115;--card:#181b22;--line:#2a2f3a;--tx:#eef1f6;--mut:#9aa3b2;--acc:#ff3b3b;--ok:#2fbf71;--warn:#f0a020}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,Segoe UI,Roboto,Arial,sans-serif}
+header{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+header h1{font-size:18px;margin:0;flex:1}
+.badge{padding:4px 10px;border-radius:99px;font-size:12px;font-weight:600}
+.kids{background:#173a27;color:var(--ok)}.parent{background:#40300f;color:var(--warn)}
+nav{display:flex;gap:6px;padding:10px 16px;overflow-x:auto;border-bottom:1px solid var(--line)}
+nav button{background:var(--card);color:var(--tx);border:1px solid var(--line);padding:8px 14px;border-radius:10px;font-size:14px;white-space:nowrap}
+nav button.on{background:var(--acc);border-color:var(--acc)}
+main{max-width:900px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+h2{font-size:15px;margin:0 0 10px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+input[type=text],input[type=password],input[type=search]{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0e1015;color:var(--tx);font-size:16px}
+button.b{background:var(--acc);color:#fff;border:0;padding:10px 14px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer}
+button.g{background:#2a2f3a}button.ok{background:var(--ok)}button.w{background:var(--warn);color:#000}
+.row{display:flex;gap:12px;align-items:center}.grow{flex:1;min-width:0}
+.vid{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.vid:first-child{border-top:0}
+.vid img{width:128px;height:72px;object-fit:cover;border-radius:8px;background:#000;flex:none}
+.vid .t{font-weight:600;line-height:1.3;word-break:break-word}.vid .m{color:var(--mut);font-size:13px;margin-top:2px}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.acts button{padding:7px 10px;font-size:12px}
+.tag{font-size:11px;padding:2px 7px;border-radius:6px;background:#2a2f3a;margin-left:6px}
+.tag.live{background:#7a1010}.tag.ok{background:#173a27;color:var(--ok)}.tag.no{background:#4a1515;color:#ff8a8a}
+input[type=range]{width:100%;height:36px;accent-color:var(--acc)}
+.big{font-size:34px;font-weight:700}.mut{color:var(--mut)}.hide{display:none}
+#login{max-width:340px;margin:12vh auto;text-align:center}#msg{min-height:20px;margin-top:10px;color:#ff8a8a;font-size:14px}
+.day{margin-top:6px;font-weight:700}.day small{color:var(--mut);font-weight:400;margin-left:8px}
+.bar{height:6px;background:#2a2f3a;border-radius:4px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--acc)}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px}
+</style></head><body>
+
+<div id="login" class="card">
+  <h1 style="margin:0 0 4px">NoRot Tube</h1><div class="mut" style="margin-bottom:14px">Parent dashboard</div>
+  <input id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="4-digit Parent PIN" autocomplete="off">
+  <div style="height:10px"></div><button class="b" style="width:100%" onclick="login()">Unlock</button><div id="msg"></div>
+</div>
+
+<div id="app" class="hide">
+<header><h1>NoRot Tube</h1><span id="modeBadge" class="badge kids">Kids Mode</span></header>
+<nav id="tabs"></nav>
+<main>
+
+<section id="t-now">
+  <div class="card"><h2>Now playing on TV</h2><div id="np" class="mut">Nothing is playing.</div>
+    <div class="acts" id="npActs"></div></div>
+  <div class="card"><h2>In-app volume cap</h2>
+    <div class="row"><div class="big" id="volTxt">100%</div><div class="grow"><input id="vol" type="range" min="0" max="100" value="100"></div></div>
+    <div class="mut" style="font-size:13px;margin-top:6px">Scales the sound inside the app's player. Even with the TV remote at max, the video can't get louder than this.</div></div>
+  <div class="card"><h2>Kids Mode lock</h2>
+    <div class="sw"><div><b id="modeTxt">Kids Mode (locked)</b><div class="mut" style="font-size:13px">Unlock = unrestricted Parent / Normal Mode on the TV.</div></div>
+    <button class="b w" id="modeBtn" onclick="toggleMode()">Unlock TV</button></div></div>
+</section>
+
+<section id="t-search" class="hide">
+  <div class="card"><h2>Search YouTube</h2>
+    <div class="row"><div class="grow"><input id="q" type="search" placeholder="Video or channel (English / عربي)" onkeydown="if(event.key==='Enter')doSearch()"></div>
+    <button class="b" onclick="doSearch()">Search</button></div>
+    <div class="acts"><button class="b g" onclick="setSM('v')" id="smv">Videos</button><button class="b g" onclick="setSM('c')" id="smc">Channels</button></div></div>
+  <div class="card" id="results"><span class="mut">Search a video or channel, then tap <b>Allow channel</b> to approve the whole channel for Kids Mode.</span></div>
+</section>
+
+<section id="t-log" class="hide"><div class="card"><h2>Daily Watch Log (Kids Mode)</h2><div id="log" class="mut">Loading…</div></div></section>
+
+<section id="t-chan" class="hide">
+  <div class="card"><h2>Approved channels (Kids Mode)</h2><div id="allowed"></div></div>
+  <div class="card"><h2>Blocked channels</h2><div id="bch" class="mut">None</div></div>
+  <div class="card"><h2>Blocked videos</h2><div id="bvid" class="mut">None</div></div>
+</section>
+
+<section id="t-set" class="hide">
+  <div class="card"><h2>Whitelist-only</h2>
+    <div class="sw"><div><b>Only approved channels in Kids Mode</b><div class="mut" style="font-size:13px">Recommended. Turning this off allows any non-blocked video that passes the safety filter.</div></div>
+    <input type="checkbox" id="strict" style="width:26px;height:26px"></div></div>
+  <div class="card"><h2>Change Parent PIN</h2>
+    <input id="op" type="password" inputmode="numeric" maxlength="4" placeholder="Current PIN"><div style="height:8px"></div>
+    <input id="np1" type="password" inputmode="numeric" maxlength="4" placeholder="New 4-digit PIN"><div style="height:10px"></div>
+    <button class="b" onclick="changePin()">Change PIN</button><div id="pinMsg" class="mut" style="margin-top:8px"></div></div>
+  <div class="card"><h2>This dashboard</h2><div class="mut" id="urlTxt"></div></div>
+</section>
+
+</main></div>
+
+<script>
+var TOKEN=sessionStorage.getItem('nrt_token')||'',SM='v',TAB='now',poll=null,volT=null;
+var TABS=[['now','Now playing'],['search','Search'],['log','Watch log'],['chan','Channels'],['set','Settings']];
+function $(i){return document.getElementById(i)}
+function esc(s){var d=document.createElement('div');d.textContent=s==null?'':String(s);return d.innerHTML}
+function jq(s){return "'"+String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;').replace(/</g,'')+"'"}
+function api(path,body){
+  var o={headers:{'X-Token':TOKEN,'Content-Type':'application/json'}};
+  if(body!==undefined){o.method='POST';o.body=JSON.stringify(body)}
+  return fetch(path,o).then(function(r){
+    if(r.status===401&&path!=='/api/login'){logout();throw new Error('login')}
+    return r.json().then(function(j){if(!r.ok)throw j;return j})
+  });
+}
+function login(){
+  $('msg').textContent='';
+  fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:$('pin').value})})
+  .then(function(r){return r.json().then(function(j){return[r.ok,j]})})
+  .then(function(x){
+    if(x[0]){TOKEN=x[1].token;sessionStorage.setItem('nrt_token',TOKEN);start()}
+    else if(x[1].retryMs){$('msg').textContent='Too many tries. Wait '+Math.ceil(x[1].retryMs/1000)+' s'}
+    else{$('msg').textContent='Wrong PIN ('+x[1].attemptsLeft+' tries left before lockout)'}
+    $('pin').value='';
+  }).catch(function(){$('msg').textContent='Cannot reach the TV'});
+}
+$('pin').addEventListener('keydown',function(e){if(e.key==='Enter')login()});
+function logout(){TOKEN='';sessionStorage.removeItem('nrt_token');clearInterval(poll);$('app').classList.add('hide');$('login').classList.remove('hide')}
+function start(){
+  $('login').classList.add('hide');$('app').classList.remove('hide');
+  var n=$('tabs');n.innerHTML='';
+  TABS.forEach(function(t){var b=document.createElement('button');b.textContent=t[1];b.id='tab-'+t[0];b.onclick=function(){show(t[0])};n.appendChild(b)});
+  show(TAB);refresh();clearInterval(poll);poll=setInterval(refresh,3000);
+}
+function show(t){TAB=t;TABS.forEach(function(x){$('t-'+x[0]).classList.toggle('hide',x[0]!==t);$('tab-'+x[0]).classList.toggle('on',x[0]===t)});
+  if(t==='log')loadLog();if(t==='chan')loadLists();if(t==='set')refresh();setSM(SM)}
+function fmt(ms){ms=Math.max(0,ms||0);var s=Math.round(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60;return h?h+'h '+m+'m':m?m+'m '+r+'s':r+'s'}
+function refresh(){
+  api('/api/status').then(function(s){
+    var p=s.parentMode;$('modeBadge').textContent=p?'Parent Mode (unlocked)':'Kids Mode';$('modeBadge').className='badge '+(p?'parent':'kids');
+    $('modeTxt').textContent=p?'Parent / Normal Mode (unlocked)':'Kids Mode (locked)';$('modeBtn').textContent=p?'Lock TV':'Unlock TV';$('modeBtn').className='b '+(p?'ok':'w');
+    if(document.activeElement!==$('vol')){$('vol').value=s.volume;$('volTxt').textContent=s.volume+'%'}
+    $('strict').checked=s.strict;$('urlTxt').textContent='Open on any phone on this Wi-Fi: '+s.url;
+    var n=s.nowPlaying;
+    if(n){$('np').innerHTML='<div class="vid"><img src="'+esc(n.thumb)+'"><div class="grow"><div class="t" dir="auto">'+esc(n.title)+'</div><div class="m" dir="auto">'+esc(n.author)+'</div>'
+      +'<div class="bar"><i style="width:'+(n.durationMs>0?Math.min(100,n.positionMs/n.durationMs*100):0)+'%"></i></div><div class="m">'+fmt(n.positionMs)+' / '+fmt(n.durationMs)+(n.playing?' · playing':' · paused')+'</div></div></div>';
+      $('npActs').innerHTML='<button class="b" onclick="tr(\'toggle\')">'+(n.playing?'Pause':'Play')+'</button>'
+        +'<button class="b g" onclick="blk(\'video\','+jq(n.videoId)+','+jq(n.title)+')">Block this video</button>'
+        +'<button class="b g" onclick="blk(\'channel\',\'\','+jq(n.author)+')">Block this channel</button>'}
+    else{$('np').textContent='Nothing is playing.';$('npActs').innerHTML=''}
+  }).catch(function(){});
+}
+$('vol').addEventListener('input',function(){$('volTxt').textContent=this.value+'%';clearTimeout(volT);var v=+this.value;volT=setTimeout(function(){api('/api/volume',{value:v})},150)});
+function tr(a){api('/api/transport',{action:a}).then(function(){setTimeout(refresh,400)})}
+function toggleMode(){api('/api/status').then(function(s){return api('/api/mode',{parent:!s.parentMode})}).then(refresh)}
+function setSM(m){SM=m;$('smv').className='b '+(m==='v'?'':'g');$('smc').className='b '+(m==='c'?'':'g')}
+function doSearch(){
+  var q=$('q').value.trim();if(!q)return;$('results').innerHTML='<span class="mut">Searching…</span>';
+  api((SM==='c'?'/api/channels?q=':'/api/search?q=')+encodeURIComponent(q)).then(function(r){
+    if(!r.length){$('results').innerHTML='<span class="mut">No results.</span>';return}
+    $('results').innerHTML=r.map(SM==='c'?chanRow:vidRow).join('');
+  }).catch(function(e){if(e&&e.message!=='login')$('results').innerHTML='<span class="mut">Search failed. Try again.</span>'});
+}
+function vidRow(v){
+  var a='<button class="b" onclick="play('+jq(v.videoId)+')">Play on TV</button>';
+  a+=v.channelAllowed?'<button class="b g" onclick="dis('+jq(v.author)+','+jq(v.channelId)+')">Remove channel</button>':'<button class="b ok" onclick="allow('+jq(v.channelId)+','+jq(v.author)+')">Allow channel</button>';
+  a+=v.videoBlocked?'<button class="b g" onclick="unblk(\'video\','+jq(v.videoId)+')">Unblock video</button>':'<button class="b g" onclick="blk(\'video\','+jq(v.videoId)+','+jq(v.title)+')">Block video</button>';
+  a+=v.channelBlocked?'':'<button class="b g" onclick="blk(\'channel\','+jq(v.channelId)+','+jq(v.author)+')">Block channel</button>';
+  return '<div class="vid"><img loading="lazy" src="'+esc(v.thumb)+'"><div class="grow"><div class="t" dir="auto">'+esc(v.title)
+   +(v.live?'<span class="tag live">LIVE</span>':'')+(v.shorts?'<span class="tag no">SHORT</span>':'')+'</div><div class="m" dir="auto">'+esc(v.author)
+   +(v.channelAllowed?'<span class="tag ok">approved</span>':'<span class="tag no">not approved</span>')+'</div><div class="acts">'+a+'</div></div></div>';
+}
+function chanRow(c){
+  var a=c.allowed?'<button class="b g" onclick="dis('+jq(c.name)+','+jq(c.channelId)+')">Remove from approved</button>':'<button class="b ok" onclick="allow('+jq(c.channelId)+','+jq(c.name)+')">Allow whole channel</button>';
+  a+=c.blocked?'<button class="b g" onclick="unblk(\'channel\','+jq(c.channelId||c.name)+')">Unblock</button>':'<button class="b g" onclick="blk(\'channel\','+jq(c.channelId)+','+jq(c.name)+')">Block channel</button>';
+  return '<div class="vid"><img loading="lazy" src="'+esc(c.thumb)+'"><div class="grow"><div class="t" dir="auto">'+esc(c.name)+(c.allowed?'<span class="tag ok">approved</span>':'')+(c.blocked?'<span class="tag no">blocked</span>':'')+'</div><div class="acts">'+a+'</div></div></div>';
+}
+function play(id){api('/api/play',{videoId:id}).then(function(){alert('Sent to the TV')})}
+function allow(id,name){api('/api/allow',{channelId:id,name:name}).then(function(){doSearch();loadLists()})}
+function dis(name,id){api('/api/disallow',{name:name,id:id}).then(function(){doSearch();loadLists()})}
+function blk(t,id,title){api('/api/block',{type:t,id:id,title:title}).then(function(){alert('Blocked');if(TAB==='search')doSearch();if(TAB==='log')loadLog();if(TAB==='chan')loadLists()})}
+function unblk(t,id){api('/api/unblock',{type:t,id:id}).then(function(){if(TAB==='search')doSearch();loadLists()})}
+function loadLog(){
+  api('/api/history').then(function(days){
+    if(!days.length){$('log').textContent='Nothing watched yet.';return}
+    $('log').innerHTML=days.map(function(d){
+      return '<div class="day">'+esc(d.label)+'<small>'+d.items.length+' videos · '+fmt(d.totalMs)+'</small></div>'+d.items.map(function(i){
+        var tm=new Date(i.ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+        return '<div class="vid"><img loading="lazy" src="'+esc(i.thumb)+'"><div class="grow"><div class="t" dir="auto">'+esc(i.title)+'</div><div class="m" dir="auto">'+esc(i.channel)+' · '+tm+' · watched '+fmt(i.durationMs)+'</div>'
+          +'<div class="acts"><button class="b g" onclick="blk(\'video\','+jq(i.videoId)+','+jq(i.title)+')">Block video</button><button class="b g" onclick="blk(\'channel\',\'\','+jq(i.channel)+')">Block channel</button></div></div></div>'}).join('')}).join('');
+  }).catch(function(){});
+}
+function loadLists(){
+  api('/api/lists').then(function(l){
+    $('allowed').innerHTML=l.allowed.map(function(c){
+      return '<div class="vid" style="align-items:center"><div class="grow"><div class="t" dir="auto">'+esc(c.display)+(c.parent?'<span class="tag ok">added by you</span>':'')+'</div><div class="m" dir="auto">'+esc(c.name.split('|').slice(1).join(' · '))+(c.id?' '+esc(c.id):'')+'</div></div>'
+        +'<button class="b g" onclick="disRaw('+jq(c.name)+','+jq(c.id)+')">Remove</button></div>'}).join('')||'<span class="mut">No approved channels – Kids Mode home will be empty.</span>';
+    $('bch').innerHTML=l.blockedChannels.map(function(b){return '<div class="vid" style="align-items:center"><div class="grow t" dir="auto">'+esc(b.title||b.id)+'</div><button class="b g" onclick="unblk(\'channel\','+jq(b.id)+')">Unblock</button></div>'}).join('')||'None';
+    $('bvid').innerHTML=l.blockedVideos.map(function(b){return '<div class="vid" style="align-items:center"><div class="grow t" dir="auto">'+esc(b.title||b.id)+'</div><button class="b g" onclick="unblk(\'video\','+jq(b.id)+')">Unblock</button></div>'}).join('')||'None';
+  }).catch(function(){});
+}
+function disRaw(raw,id){api('/api/disallow',{rawName:raw,name:raw,id:id}).then(loadLists)}
+$('strict').addEventListener('change',function(){api('/api/strict',{value:this.checked})});
+function changePin(){api('/api/pin',{old:$('op').value,new:$('np1').value}).then(function(){$('pinMsg').textContent='PIN changed.';$('op').value='';$('np1').value=''}).catch(function(e){$('pinMsg').textContent=(e&&e.error)||'Failed'})}
+if(TOKEN){api('/api/status').then(start).catch(function(){logout()})}
+</script></body></html>

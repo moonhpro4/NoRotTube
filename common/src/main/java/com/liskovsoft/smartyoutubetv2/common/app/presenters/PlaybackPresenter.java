@@ -56,6 +56,7 @@ public class PlaybackPresenter extends BasePresenter<PlaybackView> implements Pl
 
         // NOTE: position matters!!!
         mEventListeners.add(new VideoStateController());
+        mEventListeners.add(new com.liskovsoft.smartyoutubetv2.common.app.models.playback.controllers.WatchLogController());
         mEventListeners.add(new SuggestionsController());
         mEventListeners.add(new VideoLoaderController());
         mEventListeners.add(new ErrorFixerController());
