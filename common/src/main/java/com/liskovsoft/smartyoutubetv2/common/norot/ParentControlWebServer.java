@@ -5,7 +5,9 @@ import android.os.Handler;
 import android.os.Looper;
 
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
+import com.liskovsoft.mediaserviceinterfaces.ContentService;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
+import com.liskovsoft.mediaserviceinterfaces.data.SearchOptions;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.PlaybackPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.PlaybackView;
@@ -19,7 +21,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.security.SecureRandom;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -51,6 +55,7 @@ public final class ParentControlWebServer extends NanoHTTPD {
         try {
             sInstance = new ParentControlWebServer(context.getApplicationContext());
             sInstance.start(10_000, true);
+            sInstance.resolveMissingChannelIds();
             // keep the volume cap in sync when the mode flips (cap only applies in Kids Mode)
             KidsModeManager.instance(context).addListener(new KidsModeManager.Listener() {
                 @Override public void onModeChanged(boolean parentMode) { ExoPlayerController.reapplyVolumeCap(); }
@@ -143,6 +148,8 @@ public final class ParentControlWebServer extends NanoHTTPD {
                 case "/api/transport": return transport(body(session));
                 case "/api/mode": return mode(body(session));
                 case "/api/pin": return changePin(body(session));
+                case "/api/find": return find(session.getParms().get("q"));
+                case "/api/applock": return appLock(body(session));
                 case "/api/search": return search(session.getParms().get("q"), false);
                 case "/api/channels": return search(session.getParms().get("q"), true);
                 case "/api/play": return play(body(session));
@@ -197,6 +204,7 @@ public final class ParentControlWebServer extends NanoHTTPD {
         KidsModeManager km = KidsModeManager.instance(mContext);
         JSONObject o = new JSONObject()
                 .put("parentMode", km.isParentMode())
+                .put("appLocked", km.isAppLocked())
                 .put("volume", store.getVolumeCap())
                 .put("strict", store.isStrictWhitelist())
                 .put("url", NetUtils.getDashboardUrl());
@@ -228,6 +236,12 @@ public final class ParentControlWebServer extends NanoHTTPD {
         return ok(new JSONObject().put("ok", true));
     }
 
+    private Response appLock(JSONObject b) throws Exception {
+        boolean lock = b.optBoolean("locked", true);
+        KidsModeManager.instance(mContext).setAppLocked(lock);
+        return ok(new JSONObject().put("appLocked", lock));
+    }
+
     private Response mode(JSONObject b) throws Exception {
         KidsModeManager.instance(mContext).setParentMode(b.optBoolean("parent", false));
         return ok(new JSONObject().put("parentMode", KidsModeManager.instance(mContext).isParentMode()));
@@ -242,10 +256,120 @@ public final class ParentControlWebServer extends NanoHTTPD {
     private Response play(JSONObject b) throws Exception {
         final String id = b.optString("videoId", "");
         if (id.isEmpty()) return err(Response.Status.BAD_REQUEST, "videoId missing");
+        if (KidsModeManager.instance(mContext).isAppLocked()) return err(Response.Status.FORBIDDEN, "The app is locked. Unlock it first.");
         postMain(new Runnable() {
             @Override public void run() { PlaybackPresenter.instance(mContext).openVideo(id); }
         });
         return ok(new JSONObject().put("ok", true));
+    }
+
+    private List<MediaGroup> runSearch(String q, int options) {
+        try {
+            ContentService cs = YouTubeServiceManager.instance().getContentService();
+            return (options == 0 ? cs.getSearchObserve(q) : cs.getSearchObserve(q, options))
+                    .timeout(25, TimeUnit.SECONDS).blockingFirst(Collections.<MediaGroup>emptyList());
+        } catch (Throwable t) {
+            return Collections.emptyList();
+        }
+    }
+
+    private static String nz(String s) { return s == null ? "" : s; }
+
+    private void addChannel(JSONArray out, Set<String> seen, NoRotStore store, String name, String id, String thumb) throws Exception {
+        String key = id.isEmpty() ? name : id;
+        if (key.isEmpty() || !seen.add(key)) return;
+        out.put(new JSONObject().put("channelId", id).put("name", name).put("thumb", thumb)
+                .put("allowed", ContentFilterEngine.isChannelWhitelisted(id, name))
+                .put("blocked", store.isChannelBlocked(id, name)));
+    }
+
+    /** One plain search box: channels first (found by name, no @handle needed), then videos. */
+    private Response find(String q) throws Exception {
+        JSONObject result = new JSONObject().put("channels", new JSONArray()).put("videos", new JSONArray());
+        if (q == null || q.trim().isEmpty()) return ok(result);
+        q = q.trim();
+        NoRotStore store = NoRotStore.instance(mContext);
+        JSONArray channels = new JSONArray();
+        JSONArray videos = new JSONArray();
+        Set<String> seen = new HashSet<>();
+
+        for (MediaGroup g : runSearch(q, SearchOptions.TYPE_CHANNEL)) {
+            if (g == null || g.getMediaItems() == null) continue;
+            for (MediaItem m : g.getMediaItems()) {
+                String id = nz(m.getChannelId());
+                if (m.getType() != MediaItem.TYPE_CHANNEL && id.isEmpty()) continue;
+                String name = !nz(m.getAuthor()).isEmpty() ? m.getAuthor() : nz(m.getTitle());
+                addChannel(channels, seen, store, name, id, nz(m.getCardImageUrl()));
+            }
+        }
+
+        for (MediaGroup g : runSearch(q, 0)) {
+            if (g == null || g.getMediaItems() == null) continue;
+            for (MediaItem m : g.getMediaItems()) {
+                String author = nz(m.getAuthor());
+                String channelId = nz(m.getChannelId());
+                String vid = nz(m.getVideoId());
+                if (vid.isEmpty()) {
+                    if (m.getType() == MediaItem.TYPE_CHANNEL) {
+                        addChannel(channels, seen, store, !author.isEmpty() ? author : nz(m.getTitle()), channelId, nz(m.getCardImageUrl()));
+                    }
+                    continue;
+                }
+                if (channels.length() < 12) {
+                    addChannel(channels, seen, store, author, channelId, "https://i.ytimg.com/vi/" + vid + "/mqdefault.jpg");
+                }
+                videos.put(new JSONObject().put("videoId", vid).put("title", nz(m.getTitle()))
+                        .put("author", author).put("channelId", channelId)
+                        .put("thumb", "https://i.ytimg.com/vi/" + vid + "/mqdefault.jpg")
+                        .put("live", m.isLive()).put("shorts", m.isShorts())
+                        .put("durationMs", m.getDurationMs())
+                        .put("channelAllowed", ContentFilterEngine.isChannelWhitelisted(channelId, author))
+                        .put("channelBlocked", store.isChannelBlocked(channelId, author))
+                        .put("videoBlocked", store.isVideoBlocked(vid)));
+            }
+        }
+        return ok(result.put("channels", channels).put("videos", videos));
+    }
+
+    /** Approved channels that have no channel id yet (e.g. Numberblocks) are looked up once and pinned to the real id. */
+    private void resolveMissingChannelIds() {
+        Thread t = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Thread.sleep(15_000);
+                } catch (InterruptedException e) {
+                    return;
+                }
+                NoRotStore store = NoRotStore.instance(mContext);
+                for (NoRotStore.Channel c : new ArrayList<>(store.getAllowed())) {
+                    if (!c.id.isEmpty() || c.parent) continue;
+                    try {
+                        for (MediaGroup g : runSearch(c.displayName(), SearchOptions.TYPE_CHANNEL)) {
+                            if (g == null || g.getMediaItems() == null) continue;
+                            boolean done = false;
+                            for (MediaItem m : g.getMediaItems()) {
+                                String id = nz(m.getChannelId());
+                                String name = ContentFilterEngine.norm(!nz(m.getAuthor()).isEmpty() ? m.getAuthor() : nz(m.getTitle()));
+                                if (id.isEmpty() || m.getType() != MediaItem.TYPE_CHANNEL) continue;
+                                for (String alias : c.name.split("\\|")) {
+                                    if (name.equals(ContentFilterEngine.norm(alias))) {
+                                        store.updateChannelId(c.name, id);
+                                        done = true;
+                                        break;
+                                    }
+                                }
+                                if (done) break;
+                            }
+                            if (done) break;
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+        }, "norot-resolve-ids");
+        t.setDaemon(true);
+        t.start();
     }
 
     private Response search(String q, boolean channelsOnly) throws Exception {

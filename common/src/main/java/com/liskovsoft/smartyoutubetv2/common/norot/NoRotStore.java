@@ -18,7 +18,7 @@ public final class NoRotStore {
     private static NoRotStore sInstance;
     private final SharedPreferences mPrefs;
 
-    private static final int SEED_VERSION = 2;
+    private static final int SEED_VERSION = 3;
 
     // {aliases separated by '|' (first = display name), channelId or ""}
     private static final String[][] SEED_CHANNELS = {
@@ -33,7 +33,9 @@ public final class NoRotStore {
             {"The Adventures of Mansour|Mansour English|mansourcartoon english", "UCZdwpMSKYFHqdSdalJFr71Q"},
             {"Super Wings", "UCLvjR-bH8y_XUqjavoPGgYw"},
             {"The Fixies", "UCnRuuiSVqDF2EmoYS7yE6ZA"},
-            {"WB Kids|Tom and Jerry|Tom & Jerry", "UC9trsD1jCTXXtN3xIOIU8gg"}
+            {"WB Kids|Tom and Jerry|Tom & Jerry", "UC9trsD1jCTXXtN3xIOIU8gg"},
+            {"Numberblocks|Number Blocks", ""}, // channel id is resolved automatically
+            {"Alphablocks", ""}
     };
 
     /** name = aliases separated by '|' (first alias is the display name); id = optional channel id; parent = added by parent */
@@ -74,6 +76,10 @@ public final class NoRotStore {
     public void resetFails() { mPrefs.edit().putInt("fails", 0).putLong("lock_until", 0).apply(); }
     public long getLockUntil() { return mPrefs.getLong("lock_until", 0); }
     public void setLockUntil(long t) { mPrefs.edit().putLong("lock_until", t).apply(); }
+
+    // ---- hard app lock (set from the parent dashboard) ----
+    public boolean isAppLocked() { return mPrefs.getBoolean("app_locked", false); }
+    public void setAppLocked(boolean v) { mPrefs.edit().putBoolean("app_locked", v).apply(); }
 
     // ---- settings ----
     public int getVolumeCap() { return mPrefs.getInt("volume_cap", 100); }
@@ -127,6 +133,17 @@ public final class NoRotStore {
         getAllowed();
         List<Channel> n = new ArrayList<>(mAllowed);
         n.add(new Channel(name, id, true));
+        mAllowed = n;
+        saveAllowed();
+    }
+
+    /** Pins an approved channel (found by name) to its real channel id so lookalike names can't match it. */
+    public synchronized void updateChannelId(String name, String id) {
+        getAllowed();
+        List<Channel> n = new ArrayList<>();
+        for (Channel c : mAllowed) {
+            n.add(c.name.equals(name) && c.id.isEmpty() ? new Channel(c.name, id, c.parent) : c);
+        }
         mAllowed = n;
         saveAllowed();
     }

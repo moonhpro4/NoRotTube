@@ -11,6 +11,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.PlaybackPresenter;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 
+import java.lang.ref.WeakReference;
 import java.security.MessageDigest;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -37,6 +38,7 @@ public final class KidsModeManager {
     private volatile boolean mParentMode;
     private int mStartedActivities;
     private boolean mInstalled;
+    private WeakReference<Activity> mTopActivity;
 
     private final Runnable mAutoLock = new Runnable() {
         @Override
@@ -76,7 +78,12 @@ public final class KidsModeManager {
                 mStartedActivities++;
                 mHandler.removeCallbacks(mAutoLock);
             }
-            @Override public void onActivityResumed(Activity a) {}
+            @Override public void onActivityResumed(Activity a) {
+                mTopActivity = new WeakReference<>(a);
+                if (isAppLocked() && !(a instanceof LockScreenActivity)) {
+                    showLockScreen(a);
+                }
+            }
             @Override public void onActivityPaused(Activity a) {}
             @Override public void onActivityStopped(Activity a) {
                 if (a.isChangingConfigurations()) return;
@@ -148,10 +155,44 @@ public final class KidsModeManager {
         return true;
     }
 
+    // ---- hard app lock ----
+    public boolean isAppLocked() {
+        return mStore.isAppLocked();
+    }
+
+    private void showLockScreen(Activity from) {
+        try {
+            from.startActivity(new android.content.Intent(from, LockScreenActivity.class));
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Parent pressed "Lock" on the dashboard: stop playback now and block the whole app until it is unlocked. */
+    public void setAppLocked(boolean locked) {
+        mStore.setAppLocked(locked);
+        if (locked) {
+            mParentMode = false;
+            mHandler.post(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        PlaybackPresenter presenter = PlaybackPresenter.instance(mContext);
+                        if (presenter.getView() != null) presenter.getView().setPlayWhenReady(false);
+                        presenter.forceFinish();
+                    } catch (Throwable ignored) {
+                    }
+                    Activity top = mTopActivity != null ? mTopActivity.get() : null;
+                    if (top != null && !(top instanceof LockScreenActivity)) showLockScreen(top);
+                }
+            });
+        }
+        notifyListeners();
+    }
+
     // ---- mode ----
     public void setParentMode(boolean parent) {
         if (parent) {
-            if (mParentMode) return;
+            if (mParentMode || isAppLocked()) return;
             mParentMode = true;
             notifyListeners();
         } else {

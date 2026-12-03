@@ -40,8 +40,17 @@ public final class PinPadDialog {
         }
     };
 
+    private boolean mUnlockOnly;
+
     public static void show(Activity activity) {
         new PinPadDialog(activity).mDialog.show();
+    }
+
+    /** From the lock screen: a correct PIN lifts the parent's app lock (back to Kids Mode, not Parent Mode). */
+    public static void showUnlockApp(Activity activity) {
+        PinPadDialog d = new PinPadDialog(activity);
+        d.mUnlockOnly = true;
+        d.mDialog.show();
     }
 
     private int dp(int v) {
@@ -198,10 +207,11 @@ public final class PinPadDialog {
         updateDots();
 
         if (mPin.length() == 4) {
-            KidsModeManager.PinResult r = km.tryUnlock(mPin.toString());
+            KidsModeManager.PinResult r = mUnlockOnly ? km.checkPin(mPin.toString()) : km.tryUnlock(mPin.toString());
             mPin.setLength(0);
             updateDots();
             if (r == KidsModeManager.PinResult.OK) {
+                if (mUnlockOnly) km.setAppLocked(false);
                 mDialog.dismiss();
             } else if (r == KidsModeManager.PinResult.LOCKED) {
                 mHandler.removeCallbacks(mCountdown);

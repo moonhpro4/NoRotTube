@@ -51,17 +51,20 @@ input[type=range]{width:100%;height:36px;accent-color:var(--acc)}
   <div class="card"><h2>In-app volume cap</h2>
     <div class="row"><div class="big" id="volTxt">100%</div><div class="grow"><input id="vol" type="range" min="0" max="100" value="100"></div></div>
     <div class="mut" style="font-size:13px;margin-top:6px">Scales the sound inside the app's player. Even with the TV remote at max, the video can't get louder than this.</div></div>
-  <div class="card"><h2>Kids Mode lock</h2>
+  <div class="card"><h2>App lock</h2>
+    <div class="sw"><div><b id="lockTxt">The app is open</b><div class="mut" style="font-size:13px">Locking stops the video right away and shows your child: "Your parent has locked the YouTube app. Please ask them to unlock it." It stays locked until you unlock it here or enter the PIN on the TV.</div></div>
+    <button class="b" id="lockBtn" onclick="toggleLock()">Lock the app</button></div></div>
+  <div class="card"><h2>Parent Mode on the TV</h2>
     <div class="sw"><div><b id="modeTxt">Kids Mode (locked)</b><div class="mut" style="font-size:13px">Unlock = unrestricted Parent / Normal Mode on the TV.</div></div>
-    <button class="b w" id="modeBtn" onclick="toggleMode()">Unlock TV</button></div></div>
+    <button class="b w" id="modeBtn" onclick="toggleMode()">Unlock Parent Mode</button></div></div>
 </section>
 
 <section id="t-search" class="hide">
   <div class="card"><h2>Search YouTube</h2>
-    <div class="row"><div class="grow"><input id="q" type="search" placeholder="Video or channel (English / عربي)" onkeydown="if(event.key==='Enter')doSearch()"></div>
+    <div class="row"><div class="grow"><input id="q" type="search" placeholder="Just type a name, e.g. Numberblocks or سبيستون" onkeydown="if(event.key==='Enter')doSearch()"></div>
     <button class="b" onclick="doSearch()">Search</button></div>
-    <div class="acts"><button class="b g" onclick="setSM('v')" id="smv">Videos</button><button class="b g" onclick="setSM('c')" id="smc">Channels</button></div></div>
-  <div class="card" id="results"><span class="mut">Search a video or channel, then tap <b>Allow channel</b> to approve the whole channel for Kids Mode.</span></div>
+</div>
+  <div class="card" id="results"><span class="mut">Type a channel or show name (no @handle needed). Tap <b>Allow whole channel</b> to approve it for Kids Mode.</span></div>
 </section>
 
 <section id="t-log" class="hide"><div class="card"><h2>Daily Watch Log (Kids Mode)</h2><div id="log" class="mut">Loading…</div></div></section>
@@ -86,7 +89,7 @@ input[type=range]{width:100%;height:36px;accent-color:var(--acc)}
 </main></div>
 
 <script>
-var TOKEN=sessionStorage.getItem('nrt_token')||'',SM='v',TAB='now',poll=null,volT=null;
+var TOKEN=sessionStorage.getItem('nrt_token')||'',TAB='now',poll=null,volT=null;
 var TABS=[['now','Now playing'],['search','Search'],['log','Watch log'],['chan','Channels'],['set','Settings']];
 function $(i){return document.getElementById(i)}
 function esc(s){var d=document.createElement('div');d.textContent=s==null?'':String(s);return d.innerHTML}
@@ -119,12 +122,13 @@ function start(){
   show(TAB);refresh();clearInterval(poll);poll=setInterval(refresh,3000);
 }
 function show(t){TAB=t;TABS.forEach(function(x){$('t-'+x[0]).classList.toggle('hide',x[0]!==t);$('tab-'+x[0]).classList.toggle('on',x[0]===t)});
-  if(t==='log')loadLog();if(t==='chan')loadLists();if(t==='set')refresh();setSM(SM)}
+  if(t==='log')loadLog();if(t==='chan')loadLists();if(t==='set')refresh()}
 function fmt(ms){ms=Math.max(0,ms||0);var s=Math.round(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60;return h?h+'h '+m+'m':m?m+'m '+r+'s':r+'s'}
 function refresh(){
   api('/api/status').then(function(s){
     var p=s.parentMode;$('modeBadge').textContent=p?'Parent Mode (unlocked)':'Kids Mode';$('modeBadge').className='badge '+(p?'parent':'kids');
-    $('modeTxt').textContent=p?'Parent / Normal Mode (unlocked)':'Kids Mode (locked)';$('modeBtn').textContent=p?'Lock TV':'Unlock TV';$('modeBtn').className='b '+(p?'ok':'w');
+    $('modeTxt').textContent=p?'Parent / Normal Mode (unlocked)':'Kids Mode (locked)';$('modeBtn').textContent=p?'Back to Kids Mode':'Unlock Parent Mode';$('modeBtn').className='b '+(p?'ok':'w');
+    $('lockTxt').textContent=s.appLocked?'The app is LOCKED – your child cannot watch':'The app is open';$('lockBtn').textContent=s.appLocked?'Unlock the app':'Lock the app';$('lockBtn').className='b '+(s.appLocked?'ok':'');
     if(document.activeElement!==$('vol')){$('vol').value=s.volume;$('volTxt').textContent=s.volume+'%'}
     $('strict').checked=s.strict;$('urlTxt').textContent='Open on any phone on this Wi-Fi: '+s.url;
     var n=s.nowPlaying;
@@ -138,13 +142,15 @@ function refresh(){
 }
 $('vol').addEventListener('input',function(){$('volTxt').textContent=this.value+'%';clearTimeout(volT);var v=+this.value;volT=setTimeout(function(){api('/api/volume',{value:v})},150)});
 function tr(a){api('/api/transport',{action:a}).then(function(){setTimeout(refresh,400)})}
+function toggleLock(){api('/api/status').then(function(s){return api('/api/applock',{locked:!s.appLocked})}).then(refresh)}
 function toggleMode(){api('/api/status').then(function(s){return api('/api/mode',{parent:!s.parentMode})}).then(refresh)}
-function setSM(m){SM=m;$('smv').className='b '+(m==='v'?'':'g');$('smc').className='b '+(m==='c'?'':'g')}
 function doSearch(){
   var q=$('q').value.trim();if(!q)return;$('results').innerHTML='<span class="mut">Searching…</span>';
-  api((SM==='c'?'/api/channels?q=':'/api/search?q=')+encodeURIComponent(q)).then(function(r){
-    if(!r.length){$('results').innerHTML='<span class="mut">No results.</span>';return}
-    $('results').innerHTML=r.map(SM==='c'?chanRow:vidRow).join('');
+  api('/api/find?q='+encodeURIComponent(q)).then(function(r){
+    var h='';
+    if(r.channels.length)h+='<h2>Channels</h2>'+r.channels.map(chanRow).join('');
+    if(r.videos.length)h+='<h2 style="margin-top:14px">Videos</h2>'+r.videos.map(vidRow).join('');
+    $('results').innerHTML=h||'<span class="mut">No results. Try another spelling.</span>';
   }).catch(function(e){if(e&&e.message!=='login')$('results').innerHTML='<span class="mut">Search failed. Try again.</span>'});
 }
 function vidRow(v){
