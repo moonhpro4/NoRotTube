@@ -44,6 +44,105 @@ public class SearchTagsFragment extends SearchTagsFragmentBase {
     private SearchData mSearchData;
     private boolean mIsFragmentCreated;
     private CrashRestorer mCrashRestorer;
+    private CustomAlphabetKeyboardView mKeyboard;
+    private android.widget.EditText mSearchEditText;
+    private final android.os.Handler mTypeHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable mDebouncedSearch = new Runnable() {
+        @Override
+        public void run() {
+            String q = currentTypedText();
+            if (isAdded() && !TextUtils.isEmpty(q)) {
+                loadSearchResult(q);
+            }
+        }
+    };
+
+    private static android.widget.EditText findEditText(android.view.View v) {
+        if (v instanceof android.widget.EditText) {
+            return (android.widget.EditText) v;
+        }
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                android.widget.EditText e = findEditText(g.getChildAt(i));
+                if (e != null) {
+                    return e;
+                }
+            }
+        }
+        return null;
+    }
+
+    private String currentTypedText() {
+        return mSearchEditText != null ? mSearchEditText.getText().toString() : "";
+    }
+
+    private void typeText(String text) {
+        setSearchQuery(text, false);
+        mTypeHandler.removeCallbacks(mDebouncedSearch);
+        mTypeHandler.postDelayed(mDebouncedSearch, 500); // debounce search requests by 500 ms
+    }
+
+    /** Custom English / Arabic keyboard on the left, the system IME is disabled. */
+    @Override
+    public android.view.View onCreateView(android.view.LayoutInflater inflater, android.view.ViewGroup container, Bundle savedInstanceState) {
+        android.view.View root = super.onCreateView(inflater, container, savedInstanceState);
+
+        try {
+            mSearchEditText = findEditText(root);
+            if (mSearchEditText != null) {
+                mSearchEditText.setShowSoftInputOnFocus(false); // no system keyboard
+            }
+
+            mKeyboard = new CustomAlphabetKeyboardView(getContext(), new CustomAlphabetKeyboardView.Listener() {
+                @Override
+                public void onChar(String text) {
+                    typeText(currentTypedText() + text);
+                }
+
+                @Override
+                public void onBackspace() {
+                    String t = currentTypedText();
+                    if (!t.isEmpty()) {
+                        typeText(t.substring(0, t.length() - 1));
+                    }
+                }
+
+                @Override
+                public void onClear() {
+                    typeText("");
+                }
+
+                @Override
+                public void onSubmit() {
+                    mTypeHandler.removeCallbacks(mDebouncedSearch);
+                    onQueryTextSubmit(currentTypedText());
+                }
+            });
+
+            android.widget.LinearLayout wrap = new android.widget.LinearLayout(getContext());
+            wrap.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            wrap.addView(mKeyboard, new android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0.36f));
+            wrap.addView(root, new android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0.64f));
+            wrap.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (mKeyboard != null) {
+                        mKeyboard.focusFirstKey();
+                    }
+                }
+            });
+            return wrap;
+        } catch (Exception e) {
+            return root; // never break search: fall back to the stock screen
+        }
+    }
+
+    @Override
+    public void onDestroyView() {
+        mTypeHandler.removeCallbacks(mDebouncedSearch);
+        super.onDestroyView();
+    }
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
