@@ -45,7 +45,25 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
         mDefaultIcon = new ColorDrawable(ContextCompat.getColor(viewGroup.getContext(), R.color.lb_grey));
 
         View view = inflater.inflate(R.layout.icon_header_item, null);
-        view.setAlpha(mUnselectedAlpha); // Initialize icons to be at half-opacity.
+        mUnselectedAlpha = 0.8f; // YouTube-like: inactive items stay readable
+        view.setAlpha(mUnselectedAlpha);
+
+        // YouTube TV style pill: white when focused, dark grey when it is the current section
+        float density = viewGroup.getResources().getDisplayMetrics().density;
+        android.graphics.drawable.GradientDrawable focused = new android.graphics.drawable.GradientDrawable();
+        focused.setColor(0xFFF1F1F1);
+        focused.setCornerRadius(24 * density);
+        android.graphics.drawable.GradientDrawable current = new android.graphics.drawable.GradientDrawable();
+        current.setColor(0xFF272727);
+        current.setCornerRadius(24 * density);
+        android.graphics.drawable.StateListDrawable pill = new android.graphics.drawable.StateListDrawable();
+        pill.addState(new int[]{android.R.attr.state_focused}, focused);
+        pill.addState(new int[]{android.R.attr.state_selected}, current);
+        pill.addState(new int[]{}, new ColorDrawable(0x00000000));
+        view.setBackground(pill);
+        int padH = (int) (12 * density);
+        int padV = (int) (6 * density);
+        view.setPadding(padH, padV, padH, padV);
 
         return new ViewHolder(view);
     }
@@ -79,9 +97,17 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
             }
         }
 
+        android.content.res.ColorStateList textColors = new android.content.res.ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_focused}, new int[]{}},
+                new int[]{0xFF0F0F0F, 0xFFF1F1F1});
+        if (iconView != null) {
+            androidx.core.widget.ImageViewCompat.setImageTintList(iconView, textColors);
+        }
+
         TextView label = rootView.findViewById(R.id.header_label);
         if (label != null) {
             label.setText(headerItem.getName());
+            label.setTextColor(textColors);
         }
     }
 
@@ -96,6 +122,7 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
     protected void onSelectLevelChanged(RowHeaderPresenter.ViewHolder holder) {
         holder.view.setAlpha(mUnselectedAlpha + holder.getSelectLevel() *
                 (1.0f - mUnselectedAlpha));
+        holder.view.setSelected(holder.getSelectLevel() > 0.5f);
     }
 
     private final RequestListener<Drawable> mErrorListener = new RequestListener<Drawable>() {

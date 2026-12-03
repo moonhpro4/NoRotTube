@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="yt_bg">#0F0F0F</color>
+    <color name="yt_surface">#272727</color>
+    <color name="yt_surface_bright">#3F3F3F</color>
+    <color name="yt_text">#F1F1F1</color>
+    <color name="yt_pill_text">#0F0F0F</color>
+</resources>

@@ -125,6 +125,7 @@ public class VideoCardPresenter extends LongClickPresenter {
         ComplexImageCardView cardView = (ComplexImageCardView) viewHolder.view;
         Context context = cardView.getContext();
 
+        applyRoundedThumbnail(cardView.getMainImageView());
         cardView.setTitleText(video.getTitle());
         cardView.setContentText(video.getSecondTitle());
         // Count progress that very close to zero. E.g. when user closed video immediately.
@@ -171,6 +172,21 @@ public class VideoCardPresenter extends LongClickPresenter {
                         .error(R.drawable.card_placeholder) // R.color.lb_grey
                 )
                 .into(cardView.getMainImageView());
+    }
+
+    /** YouTube-like rounded thumbnails. */
+    private static void applyRoundedThumbnail(android.widget.ImageView image) {
+        if (image == null) {
+            return;
+        }
+        image.setClipToOutline(true);
+        image.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(android.view.View view, android.graphics.Outline outline) {
+                float radius = 12 * view.getResources().getDisplayMetrics().density;
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
+            }
+        });
     }
 
     @Override
