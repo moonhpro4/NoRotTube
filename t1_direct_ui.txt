@@ -1,0 +1,3 @@
+text="Process system isn't responding"
+text="Close app"
+text="Wait"

@@ -1,0 +1,70 @@
+== device ==
+15 / sdk 35 / x86_64
+Success
+Success
+
+== TEST 1: open NoRot Tube directly (cold) ==
+top: topResumedActivity=ActivityRecord{2c8687c u0 com.norottube.tv/com.liskovsoft.smartyoutubetv2.tv.ui.browse.BrowseActivity t9}
+process alive: 2507
+crashes:
+12-04 06:53:31.552  3678  3678 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 06:53:31.560  3678  3678 I AndroidRuntime: Using default boot image
+12-04 06:53:31.560  3678  3678 I AndroidRuntime: Leaving lock profiling enabled
+12-04 06:53:31.682  3678  3678 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 06:53:32.839  3678  3678 D AndroidRuntime: Shutting down VM
+
+== TEST 2: dashboard API on :6767 ==
+login page http: 200
+wrong pin: {"error":"Wrong PIN","attemptsLeft":2}
+token received: NO
+status: {"error":"login required"}
+find 'Numberblocks': Traceback (most recent call last):
+  File "<string>", line 3, in <module>
+    d=json.load(sys.stdin); print('channels:',[(c['name'],c['channelId'],c['allowed']) for c in d['channels']][:4],'| videos:',len(d['videos']))
+                                                                                                ~^^^^^^^^^^^^
+KeyError: 'channels'
+find '@officialalphablocks': Traceback (most recent call last):
+  File "<string>", line 3, in <module>
+    d=json.load(sys.stdin); print([(c['name'],c['channelId'],c['allowed']) for c in d['channels']][:3])
+                                                                                    ~^^^^^^^^^^^^
+KeyError: 'channels'
+find arabic (سبيستون): Traceback (most recent call last):
+  File "<string>", line 3, in <module>
+    d=json.load(sys.stdin); print([(c['name'],c['allowed']) for c in d['channels']][:3],len(d['videos']))
+                                                                     ~^^^^^^^^^^^^
+KeyError: 'channels'
+allowed list after id resolve: Traceback (most recent call last):
+  File "<string>", line 3, in <module>
+    d=json.load(sys.stdin); print([(c['display'],c['id'] or '-') for c in d['allowed']])
+                                                                          ~^^^^^^^^^^^
+KeyError: 'allowed'
+
+== TEST 3: Bridge cold start (force-stop app, HOME, open Bridge like the tile) ==
+top after 4s: topResumedActivity=ActivityRecord{62241be u0 com.norottube.tv/com.liskovsoft.smartyoutubetv2.tv.ui.browse.BrowseActivity t12}
+top after 29s: topResumedActivity=ActivityRecord{62241be u0 com.norottube.tv/com.liskovsoft.smartyoutubetv2.tv.ui.browse.BrowseActivity t12}
+NoRot process alive: 4515
+crashes:
+12-04 06:54:33.272  4828  4828 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 06:54:33.275  4828  4828 I AndroidRuntime: Using default boot image
+12-04 06:54:33.275  4828  4828 I AndroidRuntime: Leaving lock profiling enabled
+12-04 06:54:33.344  4828  4828 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 06:54:34.360  4828  4828 D AndroidRuntime: Shutting down VM
+
+== TEST 4: Bridge with a YouTube link (must open home, not the video) ==
+top: topResumedActivity=ActivityRecord{f0d98a1 u0 com.norottube.tv/com.liskovsoft.smartyoutubetv2.tv.ui.browse.BrowseActivity t15}
+crashes:
+12-04 06:55:09.149  4964  4964 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 06:55:09.151  4964  4964 I AndroidRuntime: Using default boot image
+12-04 06:55:09.151  4964  4964 I AndroidRuntime: Leaving lock profiling enabled
+12-04 06:55:09.219  4964  4964 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 06:55:10.232  4964  4964 D AndroidRuntime: Shutting down VM
+
+== TEST 5: app lock ==
+lock: {"error":"login required"}
+top while locked: topResumedActivity=ActivityRecord{f0d98a1 u0 com.norottube.tv/com.liskovsoft.smartyoutubetv2.tv.ui.browse.BrowseActivity t15}
+top after relaunch while locked: topResumedActivity=ActivityRecord{f0d98a1 u0 com.norottube.tv/com.liskovsoft.smartyoutubetv2.tv.ui.browse.BrowseActivity t15}
+unlock: {"error":"login required"}
+top after unlock: topResumedActivity=ActivityRecord{f0d98a1 u0 com.norottube.tv/com.liskovsoft.smartyoutubetv2.tv.ui.browse.BrowseActivity t15}
+crash report on dashboard: {"error":"login required"}
+
+== DONE ==
