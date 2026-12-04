@@ -2,7 +2,7 @@ name: Build APKs
 on:
   push:
     branches: [ main ]
-    paths-ignore: [ 'bridge/**', '.github/workflows/bridge.yml' ]
+    paths-ignore: [ 'bridge/**', '.github/workflows/bridge.yml', '.github/workflows/test.yml', 'ci/**' ]
   workflow_dispatch:
 permissions:
   contents: write
