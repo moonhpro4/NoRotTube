@@ -18,7 +18,7 @@ public final class NoRotStore {
     private static NoRotStore sInstance;
     private final SharedPreferences mPrefs;
 
-    private static final int SEED_VERSION = 4;
+    private static final int SEED_VERSION = 5;
 
     // {aliases separated by '|' (first = display name), channelId or ""}
     private static final String[][] SEED_CHANNELS = {
@@ -35,7 +35,10 @@ public final class NoRotStore {
             {"The Fixies", "UCnRuuiSVqDF2EmoYS7yE6ZA"},
             {"WB Kids|Tom and Jerry|Tom & Jerry", "UC9trsD1jCTXXtN3xIOIU8gg"},
             {"Numberblocks|Number Blocks|@Numberblocks", ""}, // id is resolved from the handle
-            {"Alphablocks|@officialalphablocks", ""}
+            {"Alphablocks|@officialalphablocks", ""},
+            // Bluey (English + Arabic). Ids are pinned automatically on first launch (needs internet).
+            {"Bluey|Bluey - Official Channel|@Bluey", ""},
+            {"Bluey Arabic|Bluey - Arabic|Bluey \u0639\u0631\u0628\u064a|\u0628\u0644\u0648\u064a|@BlueyArabic", ""}
     };
 
     /** name = aliases separated by '|' (first alias is the display name); id = optional channel id; parent = added by parent */

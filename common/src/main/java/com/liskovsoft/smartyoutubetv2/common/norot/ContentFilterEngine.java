@@ -85,8 +85,26 @@ public final class ContentFilterEngine {
         return sb.toString().trim();
     }
 
-    /** True if the text contains profanity, violence or brainrot terms. */
+    private static final int CACHE_MAX = 3000;
+    private static final java.util.Map<String, Boolean> BAD_CACHE = new java.util.LinkedHashMap<String, Boolean>(512, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, Boolean> e) { return size() > CACHE_MAX; }
+    };
+
+    /** True if the text contains profanity, violence or brainrot terms. Cached: channel pages call this for hundreds of items. */
     public static boolean containsBadTerm(String text) {
+        if (text == null || text.isEmpty()) return false;
+        // descriptions can be thousands of chars; the start is enough for a kids filter and keeps scrolling smooth
+        String t = text.length() > 600 ? text.substring(0, 600) : text;
+        synchronized (BAD_CACHE) {
+            Boolean hit = BAD_CACHE.get(t);
+            if (hit != null) return hit;
+        }
+        boolean bad = scanBadTerm(t);
+        synchronized (BAD_CACHE) { BAD_CACHE.put(t, bad); }
+        return bad;
+    }
+
+    private static boolean scanBadTerm(String text) {
         String n = norm(text);
         if (n.isEmpty()) return false;
         for (String tok : n.split(" ")) {

@@ -1,6 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.common.norot;
 
 import android.content.Context;
+import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -151,6 +152,7 @@ public final class ParentControlWebServer extends NanoHTTPD {
             switch (uri) {
                 case "/api/status": return status();
                 case "/api/volume": return volume(body(session));
+                case "/api/tvvolume": return tvVolume(body(session));
                 case "/api/transport": return transport(body(session));
                 case "/api/mode": return mode(body(session));
                 case "/api/pin": return changePin(body(session));
@@ -214,10 +216,32 @@ public final class ParentControlWebServer extends NanoHTTPD {
                 .put("parentMode", km.isParentMode())
                 .put("appLocked", km.isAppLocked())
                 .put("volume", store.getVolumeCap())
+                .put("tvVolume", getTvVolume())
                 .put("strict", store.isStrictWhitelist())
                 .put("url", NetUtils.getDashboardUrl());
         if (nowPlaying != null) o.put("nowPlaying", nowPlaying);
         return ok(o);
+    }
+
+    private int getTvVolume() {
+        AudioManager am = (AudioManager) mContext.getSystemService(Context.AUDIO_SERVICE);
+        if (am == null) return 0;
+        int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        return max > 0 ? Math.round(am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100f / max) : 0;
+    }
+
+    /** The TV / box's real media volume (what the remote's volume keys change). */
+    private Response tvVolume(JSONObject b) throws Exception {
+        int v = Math.max(0, Math.min(100, b.optInt("value", 50)));
+        AudioManager am = (AudioManager) mContext.getSystemService(Context.AUDIO_SERVICE);
+        if (am == null) return err(Response.Status.INTERNAL_ERROR, "no audio service");
+        int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        try {
+            am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(v * max / 100f), 0);
+        } catch (SecurityException e) {
+            return err(Response.Status.FORBIDDEN, "This TV does not let apps change its volume");
+        }
+        return ok(new JSONObject().put("tvVolume", getTvVolume()));
     }
 
     private Response volume(JSONObject b) throws Exception {
@@ -359,7 +383,7 @@ public final class ParentControlWebServer extends NanoHTTPD {
         return ok(new JSONObject().put("time", CrashLog.time(mContext)).put("text", CrashLog.text(mContext)));
     }
 
-    /** Approved channels that have no channel id yet (e.g. Numberblocks) are looked up once and pinned to the real id. */
+    /** Approved channels that have no channel id yet (e.g. Numberblocks, Bluey) are looked up once and pinned to the real id. */
     private void resolveMissingChannelIds() {
         Thread t = new Thread(new Runnable() {
             @Override
@@ -371,49 +395,52 @@ public final class ParentControlWebServer extends NanoHTTPD {
                 }
                 NoRotStore store = NoRotStore.instance(mContext);
                 for (NoRotStore.Channel c : new ArrayList<>(store.getAllowed())) {
-                    if (!c.id.isEmpty() || c.parent) continue;
-
-                    // 1) exact: the channel's @handle
-                    for (String alias : c.name.split("\\|")) {
-                        if (alias.startsWith("@")) {
-                            HandleResolver.Result r = HandleResolver.resolve(alias);
-                            if (r != null) store.updateChannelId(c.name, r.id);
-                            break;
-                        }
-                    }
-                    boolean pinned = false;
-                    for (NoRotStore.Channel x : store.getAllowed()) {
-                        if (x.name.equals(c.name) && !x.id.isEmpty()) pinned = true;
-                    }
-                    if (pinned) continue;
-
-                    // 2) fallback: channel search by name
-                    try {
-                        for (MediaGroup g : runSearch(c.displayName(), SearchOptions.TYPE_CHANNEL)) {
-                            if (g == null || g.getMediaItems() == null) continue;
-                            boolean done = false;
-                            for (MediaItem m : g.getMediaItems()) {
-                                String id = nz(m.getChannelId());
-                                String name = ContentFilterEngine.norm(!nz(m.getAuthor()).isEmpty() ? m.getAuthor() : nz(m.getTitle()));
-                                if (id.isEmpty() || m.getType() != MediaItem.TYPE_CHANNEL) continue;
-                                for (String alias : c.name.split("\\|")) {
-                                    if (name.equals(ContentFilterEngine.norm(alias))) {
-                                        store.updateChannelId(c.name, id);
-                                        done = true;
-                                        break;
-                                    }
-                                }
-                                if (done) break;
-                            }
-                            if (done) break;
-                        }
-                    } catch (Throwable ignored) {
-                    }
+                    if (c.id.isEmpty()) resolveOne(store, c);
                 }
             }
         }, "norot-resolve-ids");
         t.setDaemon(true);
         t.start();
+    }
+
+    /** Looks up the real channel id of one approved channel and pins it. Blocking: call off the main thread. */
+    private void resolveOne(NoRotStore store, NoRotStore.Channel c) {
+        try {
+            // 1) exact: the channel's @handle
+            if (!c.parent) {
+                for (String alias : c.name.split("\\|")) {
+                    if (alias.startsWith("@")) {
+                        HandleResolver.Result r = HandleResolver.resolve(alias);
+                        if (r != null) {
+                            store.updateChannelId(c.name, r.id);
+                            return;
+                        }
+                        break;
+                    }
+                }
+            }
+
+            // 2) fallback: channel search by name
+            for (MediaGroup g : runSearch(c.displayName(), SearchOptions.TYPE_CHANNEL)) {
+                if (g == null || g.getMediaItems() == null) continue;
+                for (MediaItem m : g.getMediaItems()) {
+                    String id = nz(m.getChannelId());
+                    String name = ContentFilterEngine.norm(!nz(m.getAuthor()).isEmpty() ? m.getAuthor() : nz(m.getTitle()));
+                    if (id.isEmpty() || m.getType() != MediaItem.TYPE_CHANNEL) continue;
+                    for (String alias : c.name.split("\\|")) {
+                        String a = ContentFilterEngine.norm(alias);
+                        if (a.isEmpty() || alias.startsWith("@")) continue;
+                        // parent-added channels: exact name only; built-in channels also accept "<name> ..." (e.g. "Bluey - Official")
+                        boolean match = name.equals(a) || (!c.parent && a.length() >= 5 && name.startsWith(a + " "));
+                        if (match) {
+                            store.updateChannelId(c.name, id);
+                            return;
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     private Response search(String q, boolean channelsOnly) throws Exception {
@@ -517,7 +544,19 @@ public final class ParentControlWebServer extends NanoHTTPD {
         if (allow) {
             if (id.isEmpty() && name.isEmpty()) return err(Response.Status.BAD_REQUEST, "channel missing");
             s.unblockChannel(id.isEmpty() ? name : id);
-            s.addAllowed(name.isEmpty() ? id : name, id);
+            final String addName = name.isEmpty() ? id : name;
+            s.addAllowed(addName, id);
+            if (id.isEmpty()) {
+                // No channel id from the dashboard: pin it in the background so Kids Mode shows the channel's videos (not a channel tile).
+                final NoRotStore store = s;
+                new Thread(new Runnable() {
+                    @Override public void run() {
+                        for (NoRotStore.Channel c : new ArrayList<>(store.getAllowed())) {
+                            if (c.name.equals(addName) && c.id.isEmpty()) { resolveOne(store, c); break; }
+                        }
+                    }
+                }, "norot-pin-id").start();
+            }
         } else {
             s.removeAllowed(b.optString("rawName", name), id);
         }

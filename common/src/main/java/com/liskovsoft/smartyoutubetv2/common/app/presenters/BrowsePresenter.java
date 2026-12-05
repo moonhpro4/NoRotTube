@@ -9,6 +9,7 @@ import androidx.annotation.Nullable;
 
 import com.liskovsoft.mediaserviceinterfaces.oauth.Account;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
+import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.locale.LocaleUtility;
 import com.liskovsoft.sharedutils.mylogger.Log;
@@ -324,6 +325,18 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
                                 String groupTitle = mediaGroup.getTitle();
                                 if (groupTitle != null && ContentFilterEngine.norm(groupTitle).contains("short")) {
                                     continue;
+                                }
+
+                                // Kids Home shows videos only: drop channel tiles (a channel search returns the channel itself first)
+                                java.util.List<MediaItem> rowItems = mediaGroup.getMediaItems();
+                                if (rowItems != null) {
+                                    try {
+                                        java.util.Iterator<MediaItem> it = rowItems.iterator();
+                                        while (it.hasNext()) {
+                                            MediaItem m = it.next();
+                                            if (m != null && m.getVideoId() == null && m.getType() == MediaItem.TYPE_CHANNEL) it.remove();
+                                        }
+                                    } catch (UnsupportedOperationException ignored) { /* read-only list */ }
                                 }
 
                                 VideoGroup videoGroup = VideoGroup.from(mediaGroup, section, rowIndex.get() + 1);

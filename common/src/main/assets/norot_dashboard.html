@@ -48,9 +48,12 @@ input[type=range]{width:100%;height:36px;accent-color:var(--acc)}
 <section id="t-now">
   <div class="card"><h2>Now playing on TV</h2><div id="np" class="mut">Nothing is playing.</div>
     <div class="acts" id="npActs"></div></div>
+  <div class="card"><h2>TV volume</h2>
+    <div class="row"><div class="big" id="tvTxt">0%</div><div class="grow"><input id="tvvol" type="range" min="0" max="100" value="0"></div></div>
+    <div class="mut" style="font-size:13px;margin-top:6px">The TV / box's real volume, same as the remote's volume buttons.</div></div>
   <div class="card"><h2>In-app volume cap</h2>
     <div class="row"><div class="big" id="volTxt">100%</div><div class="grow"><input id="vol" type="range" min="0" max="100" value="100"></div></div>
-    <div class="mut" style="font-size:13px;margin-top:6px">Scales the sound inside the app's player. Even with the TV remote at max, the video can't get louder than this.</div></div>
+    <div class="mut" style="font-size:13px;margin-top:6px">Scales the sound inside the app's player while the TV is in Kids Mode (it is not applied in Parent Mode). Even with the TV remote at max, the video can't get louder than this.</div></div>
   <div class="card"><h2>App lock</h2>
     <div class="sw"><div><b id="lockTxt">The app is open</b><div class="mut" style="font-size:13px">Locking stops the video right away and shows your child: "Your parent has locked the YouTube app. Please ask them to unlock it." It stays locked until you unlock it here or enter the PIN on the TV.</div></div>
     <button class="b" id="lockBtn" onclick="toggleLock()">Lock the app</button></div></div>
@@ -90,7 +93,7 @@ input[type=range]{width:100%;height:36px;accent-color:var(--acc)}
 </main></div>
 
 <script>
-var TOKEN=sessionStorage.getItem('nrt_token')||'',TAB='now',poll=null,volT=null;
+var TOKEN=sessionStorage.getItem('nrt_token')||'',TAB='now',poll=null,volT=null,volTouch=0,tvT=null,tvTouch=0;
 var TABS=[['now','Now playing'],['search','Search'],['log','Watch log'],['chan','Channels'],['set','Settings']];
 function $(i){return document.getElementById(i)}
 function esc(s){var d=document.createElement('div');d.textContent=s==null?'':String(s);return d.innerHTML}
@@ -130,8 +133,8 @@ function refresh(){
     var p=s.parentMode;$('modeBadge').textContent=p?'Parent Mode (unlocked)':'Kids Mode';$('modeBadge').className='badge '+(p?'parent':'kids');
     $('modeTxt').textContent=p?'Parent / Normal Mode (unlocked)':'Kids Mode (locked)';$('modeBtn').textContent=p?'Back to Kids Mode':'Unlock Parent Mode';$('modeBtn').className='b '+(p?'ok':'w');
     $('lockTxt').textContent=s.appLocked?'The app is LOCKED – your child cannot watch':'The app is open';$('lockBtn').textContent=s.appLocked?'Unlock the app':'Lock the app';$('lockBtn').className='b '+(s.appLocked?'ok':'');
-    if(document.activeElement!==$('vol')){$('vol').value=s.volume;$('volTxt').textContent=s.volume+'%'}
-    $('strict').checked=s.strict;$('urlTxt').textContent='Open on any phone on this Wi-Fi: '+s.url;
+    if(document.activeElement!==$('vol')&&Date.now()-volTouch>4000){$('vol').value=s.volume;$('volTxt').textContent=s.volume+'%'}
+    if(document.activeElement!==$('tvvol')&&Date.now()-tvTouch>4000){$('tvvol').value=s.tvVolume;$('tvTxt').textContent=s.tvVolume+'%'}$('strict').checked=s.strict;$('urlTxt').textContent='Open on any phone on this Wi-Fi: '+s.url;
     var n=s.nowPlaying;
     if(n){$('np').innerHTML='<div class="vid"><img src="'+esc(n.thumb)+'"><div class="grow"><div class="t" dir="auto">'+esc(n.title)+'</div><div class="m" dir="auto">'+esc(n.author)+'</div>'
       +'<div class="bar"><i style="width:'+(n.durationMs>0?Math.min(100,n.positionMs/n.durationMs*100):0)+'%"></i></div><div class="m">'+fmt(n.positionMs)+' / '+fmt(n.durationMs)+(n.playing?' · playing':' · paused')+'</div></div></div>';
@@ -141,7 +144,8 @@ function refresh(){
     else{$('np').textContent='Nothing is playing.';$('npActs').innerHTML=''}
   }).catch(function(){});
 }
-$('vol').addEventListener('input',function(){$('volTxt').textContent=this.value+'%';clearTimeout(volT);var v=+this.value;volT=setTimeout(function(){api('/api/volume',{value:v})},150)});
+$('vol').addEventListener('input',function(){volTouch=Date.now();$('volTxt').textContent=this.value+'%';clearTimeout(volT);var v=+this.value;volT=setTimeout(function(){api('/api/volume',{value:v})},150)});
+$('tvvol').addEventListener('input',function(){tvTouch=Date.now();$('tvTxt').textContent=this.value+'%';clearTimeout(tvT);var v=+this.value;tvT=setTimeout(function(){api('/api/tvvolume',{value:v}).catch(function(){})},150)});
 function tr(a){api('/api/transport',{action:a}).then(function(){setTimeout(refresh,400)})}
 function toggleLock(){api('/api/status').then(function(s){return api('/api/applock',{locked:!s.appLocked})}).then(refresh)}
 function toggleMode(){api('/api/status').then(function(s){return api('/api/mode',{parent:!s.parentMode})}).then(refresh)}

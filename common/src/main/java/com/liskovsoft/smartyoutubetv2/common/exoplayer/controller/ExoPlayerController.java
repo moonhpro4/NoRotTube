@@ -229,6 +229,7 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
     }
     
     public void release() {
+        sActive.remove(this);
         mTrackSelectorManager.release();
         mMediaSourceFactory.release();
         releasePlayer();
@@ -237,21 +238,27 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
         //mEventListener = null;
     }
     
-    private static java.lang.ref.WeakReference<ExoPlayerController> sActive;
+    // Every live controller (main player AND the Home preview player). The old single "last one wins"
+    // reference pointed at the muted preview player, so the parent's volume slider changed nothing.
+    private static final java.util.Set<ExoPlayerController> sActive =
+            java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new java.util.WeakHashMap<ExoPlayerController, Boolean>()));
     private float mRequestedVolume = 1f;
 
     public void setPlayer(SimpleExoPlayer player) {
         mPlayer = player;
-        sActive = new java.lang.ref.WeakReference<>(this);
+        sActive.add(this);
         player.setVolume(com.liskovsoft.smartyoutubetv2.common.norot.PlayerVolumeCap.apply(mRequestedVolume));
         player.addListener(this);
     }
 
     /** Re-applies the parent's in-app volume cap to the playing stream (called from the web dashboard). */
     public static void reapplyVolumeCap() {
-        ExoPlayerController c = sActive != null ? sActive.get() : null;
-        if (c != null && c.mPlayer != null) {
-            c.mPlayer.setVolume(com.liskovsoft.smartyoutubetv2.common.norot.PlayerVolumeCap.apply(c.mRequestedVolume));
+        java.util.List<ExoPlayerController> all;
+        synchronized (sActive) { all = new java.util.ArrayList<>(sActive); }
+        for (ExoPlayerController c : all) {
+            if (c != null && c.mPlayer != null) {
+                c.mPlayer.setVolume(com.liskovsoft.smartyoutubetv2.common.norot.PlayerVolumeCap.apply(c.mRequestedVolume));
+            }
         }
     }
 
