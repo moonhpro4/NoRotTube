@@ -8,9 +8,9 @@ android {
     defaultConfig {
         applicationId = "com.norottube.bridge"
         minSdk = 21
-        targetSdk = 35
-        versionCode = 7
-        versionName = "1.6"
+        targetSdk = 28
+        versionCode = 8
+        versionName = "1.7"
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }

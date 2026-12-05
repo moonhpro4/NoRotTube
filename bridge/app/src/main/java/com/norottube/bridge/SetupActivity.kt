@@ -40,7 +40,10 @@ class SetupActivity : Activity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density + 0.5f).toInt()
 
     private fun serviceEnabled(): Boolean {
-        return BridgeState.serviceConnected || AccessibilityGrant.isEnabled(contentResolver)
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
+        return BridgeState.serviceConnected || enabled.split(':').any {
+            it.equals("com.norottube.bridge/com.norottube.bridge.RemoteKeyInterceptorService", ignoreCase = true)
+        }
     }
 
     private fun signature(): String {
@@ -115,15 +118,6 @@ class SetupActivity : Activity() {
                 Toast.makeText(this, "Not available on this TV: ${t.message}", Toast.LENGTH_LONG).show()
             }
         })
-
-        if (AccessibilityGrant.hasPermission(this)) {
-            list.addView(text("Advanced (ADB already granted on this device):", 13f, Color.parseColor("#777777"), 14))
-            list.addView(button("Enable automatically") {
-                val err = AccessibilityGrant.enable(this)
-                Toast.makeText(this, err ?: "Enabled.", Toast.LENGTH_LONG).show()
-                lastSignature = ""
-            })
-        }
 
         // step 2
         list.addView(text("2. Learn the YouTube button", 20f, Color.WHITE, 18))
