@@ -86,24 +86,44 @@ class SetupActivity : Activity() {
         list.addView(text("Bridge Setup (parents)", 28f, Color.WHITE, 0))
         list.addView(text("Makes the remote's YouTube button open NoRot Tube instead of the TV's own YouTube.", 15f, Color.parseColor("#BBBBBB")))
 
-        // step 1
+        // step 1 -- zero-ADB: jump straight into Android's own Settings screens by intent,
+        // bypassing the Wisdom Share launcher entirely (it only hides the gear icon, the
+        // underlying Settings app is still there).
         list.addView(text("1. Turn on the \"YouTube button\" accessibility service", 20f, Color.WHITE, 18))
-        list.addView(text(if (serviceEnabled()) "Status: ON" else "Status: OFF. If Android says it is a restricted setting: Settings > Apps > Bridge > menu > Allow restricted settings.", 14f,
+        list.addView(text(if (serviceEnabled()) "Status: ON" else "Status: OFF — follow the two steps below once.", 14f,
             if (serviceEnabled()) Color.parseColor("#2FBF71") else Color.parseColor("#F0A020")))
-        list.addView(button("Open Accessibility settings") {
-            try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-            catch (t: Throwable) { Toast.makeText(this, "Open it from the TV's Settings > Accessibility", Toast.LENGTH_LONG).show() }
+
+        list.addView(text("Step A — only needed if step B shows a “restricted setting” warning:", 14f, Color.parseColor("#BBBBBB"), 10))
+        list.addView(text("Opens Bridge's app info screen directly (works even though Wisdom Share hides Settings). Tap the ⋮ menu in the top corner, then “Allow restricted settings”.", 13f, Color.parseColor("#999999")))
+        list.addView(button("Open Bridge's app info") {
+            try {
+                startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            } catch (t: Throwable) {
+                Toast.makeText(this, "Could not open it: ${t.message}", Toast.LENGTH_LONG).show()
+            }
         })
 
-        list.addView(text("TV Settings locked down (e.g. Wisdom Share)?", 16f, Color.parseColor("#F0A020"), 14))
-        list.addView(text("Skip Settings entirely. One-time, over ADB (USB or network debugging), run:\nadb shell pm grant com.norottube.bridge android.permission.WRITE_SECURE_SETTINGS\nThen tap the button below — no Settings screen needed.", 13f, Color.parseColor("#BBBBBB")))
-        list.addView(text(if (AccessibilityGrant.hasPermission(this)) "Permission: granted" else "Permission: NOT granted yet", 14f,
-            if (AccessibilityGrant.hasPermission(this)) Color.parseColor("#2FBF71") else Color.parseColor("#FF8A8A")))
-        list.addView(button("Enable automatically (no Settings needed)") {
-            val err = AccessibilityGrant.enable(this)
-            Toast.makeText(this, err ?: "Enabled. The YouTube button service is now on.", Toast.LENGTH_LONG).show()
-            lastSignature = ""
+        list.addView(text("Step B — turn the service on:", 14f, Color.parseColor("#BBBBBB"), 14))
+        list.addView(text("Opens Android's real Accessibility settings. Find “YouTube button” (it may be under “Downloaded apps”) and turn it on.", 13f, Color.parseColor("#999999")))
+        list.addView(button("Open Accessibility settings") {
+            try {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (t: Throwable) {
+                Toast.makeText(this, "Not available on this TV: ${t.message}", Toast.LENGTH_LONG).show()
+            }
         })
+
+        if (AccessibilityGrant.hasPermission(this)) {
+            list.addView(text("Advanced (ADB already granted on this device):", 13f, Color.parseColor("#777777"), 14))
+            list.addView(button("Enable automatically") {
+                val err = AccessibilityGrant.enable(this)
+                Toast.makeText(this, err ?: "Enabled.", Toast.LENGTH_LONG).show()
+                lastSignature = ""
+            })
+        }
 
         // step 2
         list.addView(text("2. Learn the YouTube button", 20f, Color.WHITE, 18))
