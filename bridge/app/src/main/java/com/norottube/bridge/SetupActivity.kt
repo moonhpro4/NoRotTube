@@ -40,8 +40,7 @@ class SetupActivity : Activity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density + 0.5f).toInt()
 
     private fun serviceEnabled(): Boolean {
-        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
-        return BridgeState.serviceConnected || enabled.contains(packageName)
+        return BridgeState.serviceConnected || AccessibilityGrant.isEnabled(contentResolver)
     }
 
     private fun signature(): String {
@@ -94,6 +93,16 @@ class SetupActivity : Activity() {
         list.addView(button("Open Accessibility settings") {
             try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
             catch (t: Throwable) { Toast.makeText(this, "Open it from the TV's Settings > Accessibility", Toast.LENGTH_LONG).show() }
+        })
+
+        list.addView(text("TV Settings locked down (e.g. Wisdom Share)?", 16f, Color.parseColor("#F0A020"), 14))
+        list.addView(text("Skip Settings entirely. One-time, over ADB (USB or network debugging), run:\nadb shell pm grant com.norottube.bridge android.permission.WRITE_SECURE_SETTINGS\nThen tap the button below — no Settings screen needed.", 13f, Color.parseColor("#BBBBBB")))
+        list.addView(text(if (AccessibilityGrant.hasPermission(this)) "Permission: granted" else "Permission: NOT granted yet", 14f,
+            if (AccessibilityGrant.hasPermission(this)) Color.parseColor("#2FBF71") else Color.parseColor("#FF8A8A")))
+        list.addView(button("Enable automatically (no Settings needed)") {
+            val err = AccessibilityGrant.enable(this)
+            Toast.makeText(this, err ?: "Enabled. The YouTube button service is now on.", Toast.LENGTH_LONG).show()
+            lastSignature = ""
         })
 
         // step 2
