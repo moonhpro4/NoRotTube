@@ -88,6 +88,12 @@ public final class ParentControlWebServer extends NanoHTTPD {
         Map<String, String> files = new HashMap<>();
         s.parseBody(files);
         String raw = files.get("postData");
+        if (raw == null) {
+            // a client that sent JSON with a form content-type: the JSON text ends up as a parameter name
+            for (String key : s.getParms().keySet()) {
+                if (key.trim().startsWith("{")) { raw = key; break; }
+            }
+        }
         return raw == null || raw.isEmpty() ? new JSONObject() : new JSONObject(raw);
     }
 

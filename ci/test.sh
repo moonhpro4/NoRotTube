@@ -24,10 +24,10 @@ note "crashes:"; note "$(crashes)"
 note ""; note "== TEST 2: dashboard API on :6767 =="
 adb forward tcp:6767 tcp:6767 >/dev/null
 note "login page http: $(curl -s -o /dev/null -w '%{http_code}' -m 10 http://localhost:6767/)"
-note "wrong pin: $(curl -s -m 10 -X POST -d '{"pin":"1111"}' http://localhost:6767/api/login)"
-TOKEN=$(curl -s -m 10 -X POST -d '{"pin":"0000"}' http://localhost:6767/api/login | python3 -c "import sys,json; print(json.load(sys.stdin).get('token',''))" 2>/dev/null)
+note "wrong pin: $(curl -s -m 10 -X POST -H 'Content-Type: application/json' -d '{"pin":"1111"}' http://localhost:6767/api/login)"
+TOKEN=$(curl -s -m 10 -X POST -H 'Content-Type: application/json' -d '{"pin":"0000"}' http://localhost:6767/api/login | python3 -c "import sys,json; print(json.load(sys.stdin).get('token',''))" 2>/dev/null)
 note "token received: $([ -n "$TOKEN" ] && echo yes || echo NO)"
-api() { curl -s -m 60 -H "X-Token: $TOKEN" "$@"; }
+api() { curl -s -m 60 -H "X-Token: $TOKEN" -H "Content-Type: application/json" "$@"; }
 note "status: $(api http://localhost:6767/api/status)"
 note "find 'Numberblocks': $(api 'http://localhost:6767/api/find?q=Numberblocks' | python3 -c "
 import sys,json
@@ -63,7 +63,7 @@ note "crashes:"; note "$(crashes)"
 
 note ""; note "== TEST 5: app lock =="
 adb forward tcp:6767 tcp:6767 >/dev/null
-TOKEN=$(curl -s -m 10 -X POST -d '{"pin":"0000"}' http://localhost:6767/api/login | python3 -c "import sys,json; print(json.load(sys.stdin).get('token',''))" 2>/dev/null)
+TOKEN=$(curl -s -m 10 -X POST -H 'Content-Type: application/json' -d '{"pin":"0000"}' http://localhost:6767/api/login | python3 -c "import sys,json; print(json.load(sys.stdin).get('token',''))" 2>/dev/null)
 note "lock: $(api -X POST -d '{"locked":true}' http://localhost:6767/api/applock)"
 sleep 5; note "top while locked: $(top)"; snap t5_locked; ui t5_locked
 adb shell input keyevent KEYCODE_BACK; sleep 2
@@ -74,4 +74,34 @@ sleep 4; note "top after unlock: $(top)"; snap t5_unlocked
 note "crash report on dashboard: $(api http://localhost:6767/api/crash | head -c 600)"
 
 adb logcat -d > "$OUT/logcat_full.txt" 2>/dev/null
+note ""; note "== TEST 6: Bridge 1.3 redirects (accessibility service) =="
+cat > /tmp/bridge_prefs.xml <<'XML'
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+  <set name="keys"><string>183:0</string></set>
+  <set name="redirects"><string>com.android.settings</string></set>
+</map>
+XML
+adb shell am force-stop com.norottube.bridge
+adb shell run-as com.norottube.bridge sh -c 'mkdir -p shared_prefs && cat > shared_prefs/bridge.xml' < /tmp/bridge_prefs.xml
+adb shell settings put secure enabled_accessibility_services com.norottube.bridge/com.norottube.bridge.RemoteKeyInterceptorService
+adb shell settings put secure accessibility_enabled 1
+sleep 8
+note "service registered: $(adb shell dumpsys accessibility | grep -ci 'norottube.bridge')"
+adb shell am force-stop com.norottube.tv; sleep 1
+adb shell input keyevent KEYCODE_HOME; sleep 3
+note "before key press, top: $(top)"
+adb shell input keyevent 183
+sleep 20
+note "after remote key 183 (PROG_RED, learned): top = $(top)"
+snap t6_key
+adb shell input keyevent KEYCODE_HOME; sleep 3; adb shell am force-stop com.norottube.tv; sleep 1
+adb shell am start -n com.android.settings/.Settings >/dev/null 2>&1
+sleep 20
+note "after opening redirected app (Settings): top = $(top)"
+snap t6_app
+adb shell am start -n com.norottube.bridge/.SetupActivity >/dev/null 2>&1; sleep 4
+note "setup screen top: $(top)"; snap t6_setup; ui t6_setup
+note "bridge crashes:"; note "$(adb logcat -d 2>/dev/null | grep -E 'FATAL EXCEPTION' -A6 | grep -E 'bridge|Exception' | head -10)"
+
 note ""; note "== DONE =="
