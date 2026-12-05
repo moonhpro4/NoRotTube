@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">YouTube</string>
-    <string name="service_label">YouTube button</string>
-    <string name="service_desc">Opens the kids YouTube app when the remote YouTube button is pressed.</string>
+    <string name="app_name">Bridge</string>
+    <string name="service_label">Bridge</string>
+    <string name="service_desc">Opens the kids YouTube app (NoRot Tube) when the remote\'s YouTube button is pressed.</string>
 </resources>

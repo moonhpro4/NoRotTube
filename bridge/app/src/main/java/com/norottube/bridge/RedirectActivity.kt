@@ -16,7 +16,7 @@ import android.widget.TextView
 import android.widget.Toast
 
 /**
- * Shows a plain black "Opening YouTube..." screen, waits until it is really on top, then opens NoRot Tube.
+ * Shows a plain black "Opening..." screen, waits until it is really on top, then opens NoRot Tube.
  * (Android 15 silently blocks launches made before the caller is visible, which looked like
  * "goes black, then back to the launcher".) The incoming link is ignored on purpose.
  */
@@ -39,7 +39,7 @@ class RedirectActivity : Activity() {
             setPadding(dp(48), dp(32), dp(48), dp(32))
         }
         status = TextView(this).apply {
-            text = "Opening YouTube..."
+            text = "Opening..."
             setTextColor(Color.WHITE)
             textSize = 26f
             gravity = Gravity.CENTER
@@ -82,7 +82,7 @@ class RedirectActivity : Activity() {
         launched = true
         leftScreen = false
         box.visibility = View.GONE
-        status.text = "Opening YouTube..."
+        status.text = "Opening..."
 
         val error = try {
             Launcher.open(this)
